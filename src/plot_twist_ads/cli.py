@@ -4,6 +4,7 @@ import click
 import typer
 
 from . import analyze, doctor, env, source
+from .dub import mix
 from .project import write_skeleton
 from .errors import PtaError
 
@@ -80,3 +81,13 @@ def fetch_cmd(
 def analyze_cmd(ctx: typer.Context) -> None:
     """Transcribe the source range, detect the movie box and cuts, write work/analysis.json and work/contact.jpg."""
     typer.echo(f"wrote {analyze.analyze(ctx.obj['project'])}")
+
+
+@app.command("dub")
+def dub_cmd(ctx: typer.Context) -> None:
+    """Separate vocals, generate voice-cloned takes, place and mix; write work/mix.wav and work/dub/choices.json."""
+    out, choices = mix.dub(ctx.obj["project"])
+    for i, c in choices.items():
+        flags = (f" OVERFLOW {c.overflow_s:.2f}s" if c.overflow_s > 0 else "") + (" MISHEARD" if c.misheard else "")
+        typer.echo(f"cue {i}: start {c.start:.2f}s x{c.tempo:.2f} match {c.take.match:.2f}{flags} | {c.take.heard}")
+    typer.echo(f"wrote {out}")

@@ -62,20 +62,23 @@ def probe(path: Path) -> Probe:
     )
 
 
-def load_wav(path: Path, sr: int = 44100, start: float = 0, end: float | None = None) -> np.ndarray:
-    """Decode audio (any ffmpeg-readable file) to mono float32 at `sr`, optionally the [start, end] window."""
+def load_wav(path: Path, sr: int = 44100, start: float = 0, end: float | None = None, channels: int = 1) -> np.ndarray:
+    """Decode audio (any ffmpeg-readable file) to float32 at `sr`, optionally the [start, end] window.
+
+    Mono gives shape (n,); `channels` > 1 gives (n, channels)."""
     cmd = ["ffmpeg", "-v", "error", "-nostdin"]
     if start:
         cmd += ["-ss", f"{start:.6f}"]
     if end is not None:
         cmd += ["-t", f"{end - start:.6f}"]
-    cmd += ["-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"]
-    return np.frombuffer(bytearray(_run(cmd)), dtype="<f4").astype(np.float32, copy=False)
+    cmd += ["-i", str(path), "-vn", "-ac", str(channels), "-ar", str(sr), "-f", "f32le", "-"]
+    x = np.frombuffer(bytearray(_run(cmd)), dtype="<f4").astype(np.float32, copy=False)
+    return x.reshape(-1, channels) if channels > 1 else x
 
 
-def write_wav(path: Path, x: np.ndarray, sr: int = 44100) -> Path:
+def write_wav(path: Path, x: np.ndarray, sr: int = 44100, subtype: str = "PCM_16") -> Path:
     import soundfile as sf
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(str(path), x, sr, subtype="PCM_16")
+    sf.write(str(path), x, sr, subtype=subtype)
     return path

@@ -81,6 +81,13 @@ def test_load_wav_roundtrip_and_probe(tmp_path):
     assert info.has_audio and info.width is None and info.height is None
 
 
+def test_float_wav_keeps_samples_above_full_scale_and_stereo_loads(tmp_path):
+    x = np.full((100, 2), 1.5, dtype=np.float32)
+    y = load_wav(write_wav(tmp_path / "f.wav", x, subtype="FLOAT"), channels=2)
+    assert y.shape == (100, 2) and abs(float(y.max()) - 1.5) < 1e-3
+    assert load_wav(write_wav(tmp_path / "m.wav", x[:, 0]), channels=2).shape == (100, 2)  # mono is duplicated
+
+
 def test_run_raises_tool_error_with_stderr_tail():
     with pytest.raises(ToolError, match="boom"):
         run(["sh", "-c", "echo boom >&2; exit 3"])

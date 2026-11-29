@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from conftest import FIXTURES, make
+from conftest import FIXTURES, load_dub, stems_from, voice_tone
 
 from plot_twist_ads import whisper
 from plot_twist_ads.dub import gen
@@ -11,59 +11,32 @@ from plot_twist_ads.dub.gen import generate, make_prompts, run_worker
 from plot_twist_ads.dub.plan import SR
 from plot_twist_ads.env import tts_python
 from plot_twist_ads.errors import DubError
-from plot_twist_ads.media import load_wav, write_wav
-from plot_twist_ads.project import load_project
-from plot_twist_ads.stems import Stems
-from plot_twist_ads.templates import TemplateSpec
+from plot_twist_ads.media import load_wav
 
 PROMPT = r"cues\[1\]\.voice\.prompt \[3\.5, 5\.0\] has no voiced audio; point prompt at a window where speaker 'a' talks"
-
-
-def _load(root: Path, changes: dict | None = None):
-    registry = {
-        "title": TemplateSpec("title", root, {"title": "str", "subtitle": "str"}, {"title"}),
-        "end-card": TemplateSpec("end-card", root, {"name": "str"}, {"name"}),
-    }
-    return load_project(make(root, changes), registry, check_source=False)
-
-
-@pytest.fixture
-def dub_project(tmp_path):
-    return _load(tmp_path)
-
-
-def _stems(tmp_path: Path, vocals: np.ndarray) -> Stems:
-    write_wav(tmp_path / "stems" / "vocals.wav", vocals.astype(np.float32), SR)
-    write_wav(tmp_path / "stems" / "rest.wav", np.zeros_like(vocals, dtype=np.float32), SR)
-    return Stems(tmp_path / "stems" / "vocals.wav", tmp_path / "stems" / "rest.wav")
-
-
-def _voice(seconds: float) -> np.ndarray:
-    t = np.arange(int(seconds * SR)) / SR
-    return 0.4 * np.sin(2 * np.pi * (180 + 20 * np.sin(2 * np.pi * 3 * t)) * t)
 
 
 @pytest.fixture
 def voiced_stems(tmp_path):
     x = np.zeros(10 * SR)
-    x[int(3.5 * SR) : int(5.0 * SR)] = _voice(1.5)  # cues[1] speaks at [3.5, 5.0]
-    return _stems(tmp_path, x)
+    x[int(3.5 * SR) : int(5.0 * SR)] = voice_tone(1.5)  # cues[1] speaks at [3.5, 5.0]
+    return stems_from(tmp_path, x)
 
 
 @pytest.fixture
 def silent_stems(tmp_path):
-    return _stems(tmp_path, np.zeros(10 * SR))
+    return stems_from(tmp_path, np.zeros(10 * SR))
 
 
 @pytest.fixture
 def noise_floor_stems(tmp_path):
-    return _stems(tmp_path, 0.003 * np.random.default_rng(0).standard_normal(10 * SR))
+    return stems_from(tmp_path, 0.003 * np.random.default_rng(0).standard_normal(10 * SR))
 
 
 @pytest.fixture
 def broll_stems(tmp_path):
     """Loud, voiced-span-long, but pitchless: noise instead of a voice."""
-    return _stems(tmp_path, 0.2 * np.random.default_rng(0).standard_normal(10 * SR))
+    return stems_from(tmp_path, 0.2 * np.random.default_rng(0).standard_normal(10 * SR))
 
 
 @pytest.fixture
@@ -94,7 +67,7 @@ def test_unvoiced_prompt_stops_before_worker(dub_project, silent_stems, fake, tm
 
 def test_prompts_are_trimmed_peak_normalised_and_shared(voiced_stems, tmp_path):
     (tmp_path / "shared").mkdir()
-    project = _load(tmp_path / "shared")
+    project = load_dub(tmp_path / "shared")
     project.cues.append(project.cues[1].model_copy())  # a second cue cloning the same window
     prompts = make_prompts(project, voiced_stems, tmp_path / "work")
     assert list(prompts) == [(3.5, 5.0)]
@@ -104,10 +77,10 @@ def test_prompts_are_trimmed_peak_normalised_and_shared(voiced_stems, tmp_path):
 
 
 def test_prompt_slices_stems_relative_to_range_start(tmp_path):
-    project = _load(tmp_path, {"source.range": [2, 10], "cues[0].at": [2.5, 3.0]})
+    project = load_dub(tmp_path, {"source.range": [2, 10], "cues[0].at": [2.5, 3.0]})
     x = np.zeros(8 * SR)
-    x[int(1.5 * SR) : int(3.0 * SR)] = _voice(1.5)  # stem t=1.5 is source second 3.5
-    prompts = make_prompts(project, _stems(tmp_path, x), tmp_path / "work")
+    x[int(1.5 * SR) : int(3.0 * SR)] = voice_tone(1.5)  # stem t=1.5 is source second 3.5
+    prompts = make_prompts(project, stems_from(tmp_path, x), tmp_path / "work")
     assert len(load_wav(prompts[(3.5, 5.0)])) / SR > 1.4
 
 

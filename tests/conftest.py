@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 from ruamel.yaml import YAML
 
@@ -100,3 +101,40 @@ def stats(**kw):
 
     base = dict(path=Path("t.wav"), exaggeration=0.5, seed=1, heard="", match=1.0, median_st=10.0, iqr_st=1.0, duration=1.0)
     return TakeStats(**{**base, **kw})
+
+
+def load_dub(root: Path, changes: dict | None = None):
+    """Load tests/fixtures/valid.yaml (with `changes`) as a Project with the title/end-card templates registered."""
+    from plot_twist_ads.project import load_project
+    from plot_twist_ads.templates import TemplateSpec
+
+    registry = {
+        "title": TemplateSpec("title", root, {"title": "str", "subtitle": "str"}, {"title"}),
+        "end-card": TemplateSpec("end-card", root, {"name": "str"}, {"name"}),
+    }
+    return load_project(make(root, changes), registry, check_source=False)
+
+
+@pytest.fixture
+def dub_project(tmp_path):
+    return load_dub(tmp_path)
+
+
+def stems_from(tmp_path: Path, vocals: np.ndarray, rest: np.ndarray | None = None):
+    """Write vocals.wav / rest.wav under tmp_path/stems (rest defaults to silence) and return Stems."""
+    from plot_twist_ads.dub.plan import SR
+    from plot_twist_ads.media import write_wav
+    from plot_twist_ads.stems import Stems
+
+    rest = np.zeros_like(vocals) if rest is None else rest
+    write_wav(tmp_path / "stems" / "vocals.wav", vocals.astype(np.float32), SR)
+    write_wav(tmp_path / "stems" / "rest.wav", rest.astype(np.float32), SR)
+    return Stems(tmp_path / "stems" / "vocals.wav", tmp_path / "stems" / "rest.wav")
+
+
+def voice_tone(seconds: float) -> np.ndarray:
+    """Vibrato tone around 180 Hz that pyin tracks as a voice."""
+    from plot_twist_ads.dub.plan import SR
+
+    t = np.arange(int(seconds * SR)) / SR
+    return 0.4 * np.sin(2 * np.pi * (180 + 20 * np.sin(2 * np.pi * 3 * t)) * t)
