@@ -66,7 +66,8 @@ def composite(
     return out
 
 
-def _movie_box(project: Project) -> tuple[int, int, int, int]:
+def resolve_movie_box(project: Project) -> tuple[int, int, int, int]:
+    """`layout.movie_box`, running `analyze` first when it is 'auto'."""
     box = project.layout.movie_box
     if box != "auto":
         return box
@@ -79,7 +80,7 @@ def render(dir: Path, mix: Path | None = None, chrome: Chrome | None = None) -> 
     A `chrome` that is already running is reused (one browser per thread); otherwise one is started."""
     project = load_project(dir)
     check_scenes(project)
-    geo = geometry(_movie_box(project))
+    geo = geometry(resolve_movie_box(project))
     work = project.root / "work"
     with nullcontext(chrome) if chrome else Chrome() as chrome:
         hook = hook_png(chrome, project, work / "hook.png")

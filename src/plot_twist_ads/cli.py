@@ -3,7 +3,7 @@ from pathlib import Path
 import click
 import typer
 
-from . import analyze, doctor, env, source
+from . import analyze, build, doctor, env, source
 from .dub import mix
 from .render import composite
 from .project import write_skeleton
@@ -101,3 +101,9 @@ def render_cmd(
 ) -> None:
     """Render out/video.mp4: movie band, hook, product scenes and subtitles."""
     typer.echo(f"wrote {composite.render(ctx.obj['project'], mix_file)}")
+
+
+@app.command("build")
+def build_cmd(ctx: typer.Context) -> None:
+    """Dub (when possible), render, and write out/video.mp4, out/report.json and out/qa.jpg."""
+    typer.echo(f"wrote {build.build(ctx.obj['project'])}")
