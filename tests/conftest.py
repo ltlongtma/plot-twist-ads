@@ -1,6 +1,7 @@
 """Shared pytest fixtures and helpers; later tasks extend this module."""
 
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -72,4 +73,22 @@ def red_then_blue_clip(clips) -> Path:
         "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=25:d=5",
         "-f", "lavfi", "-i", "sine=f=220:d=10",
         "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-map", "2:a", "-shortest",
+    )  # fmt: skip
+
+
+@pytest.fixture(scope="session")
+def speech_clip(clips) -> Path:
+    """6 s clip with synthesized speech (macOS `say`, else a vibrato tone) over low noise."""
+    voice = clips / "speech.wav"
+    if shutil.which("say"):
+        subprocess.run(["say", "-o", str(clips / "speech.aiff"), "plot twist ads turn a movie clip into a promo, and the actor sounds the same"], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(clips / "speech.aiff"), "-ar", "44100", "-t", "6", str(voice)], check=True)
+    else:
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "aevalsrc=0.4*sin(2*PI*(180+30*sin(2*PI*3*t))*t):d=6:s=44100", str(voice)], check=True)
+    return _ffmpeg(
+        clips / "speech.mp4",
+        "-f", "lavfi", "-i", "color=c=black:s=320x180:r=25:d=6",
+        "-i", str(voice),
+        "-f", "lavfi", "-i", "anoisesrc=a=0.01:d=6",
+        "-filter_complex", "[1:a][2:a]amix=inputs=2:duration=longest[a]", "-map", "0:v", "-map", "[a]", "-t", "6",
     )  # fmt: skip
