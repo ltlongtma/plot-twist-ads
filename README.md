@@ -25,6 +25,10 @@ plot-twist-ads -p my-promo build      # everything, cached, with out/report.json
 plot-twist-ads doctor                 # check ffmpeg, Chrome, device, stems, TTS
 ```
 
+## Example
+
+`examples/cc-demo` builds a promo from the Creative Commons Sintel trailer with subtitles only. Its README has the attribution and the commands, and CI renders it on every push and checks the result with `tests/smoke_check.py`.
+
 ## Legal and safety
 
 - This repo ships code, templates and a CC-licensed example only: no film clips, no reels, no cloned voices, no company assets.

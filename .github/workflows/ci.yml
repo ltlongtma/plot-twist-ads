@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  TRAILER_URL: https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install plot-twist-ads
+        run: pip install -e .[dev]
+      - name: Unit tests
+        run: pytest
+      - name: Cache the example trailer
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/demo/source
+          key: sintel-trailer-${{ env.TRAILER_URL }}
+      - name: Smoke render of the CC example
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo"
+          cp -r examples/cc-demo/. "$RUNNER_TEMP/demo/"
+          plot-twist-ads -p "$RUNNER_TEMP/demo" fetch "$TRAILER_URL" --i-have-rights
+          plot-twist-ads -p "$RUNNER_TEMP/demo" build
+          python tests/smoke_check.py "$RUNNER_TEMP/demo/out/video.mp4" "$(jq .layout.subs_y "$RUNNER_TEMP/demo/out/report.json")"
