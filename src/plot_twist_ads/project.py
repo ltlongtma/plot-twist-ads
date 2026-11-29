@@ -251,12 +251,12 @@ def _yaml() -> YAML:
     return y
 
 
-def _read(dir: Path) -> Any:
+def _read(dir: Path, y: YAML | None = None) -> Any:
     path = dir / PROJECT_FILE
     if not path.is_file():
         raise ProjectError([f"{path} not found; run `plot-twist-ads init {dir}`"])
     try:
-        return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        return (y or YAML(typ="safe")).load(path.read_text(encoding="utf-8"))
     except YAMLError as e:
         raise ProjectError([f"{PROJECT_FILE} is not valid YAML: {e}"]) from e
 
@@ -279,11 +279,24 @@ def load_project(
     return project
 
 
+def _check_source_section(data: Any) -> None:
+    if not isinstance(data, dict):
+        raise ProjectError([f"{PROJECT_FILE} must be a mapping at the top level"])
+    if not isinstance(data.get("source"), dict):
+        raise ProjectError([f"{PROJECT_FILE} has no `source:` mapping"])
+
+
+def require_source_section(dir: Path) -> None:
+    """Raise ProjectError unless `<dir>/project.yaml` exists and has a `source:` mapping."""
+    _check_source_section(_read(dir))
+
+
 def save_source(dir: Path, **fields: Any) -> None:
     """Update keys under `source:` in place, keeping the file's comments."""
     path = dir / PROJECT_FILE
     y = _yaml()
-    data = y.load(path.read_text(encoding="utf-8"))
+    data = _read(dir, y)
+    _check_source_section(data)
     for key, value in fields.items():
         data["source"][key] = str(value) if isinstance(value, Path) else value
     with path.open("w", encoding="utf-8") as f:

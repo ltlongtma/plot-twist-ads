@@ -12,7 +12,7 @@ from yt_dlp.utils import DownloadError
 
 from .env import with_retries
 from .errors import RightsError, SourceError
-from .project import save_source
+from .project import require_source_section, save_source
 
 License = Literal["creativeCommon", "standard", "user-owned"]
 
@@ -71,6 +71,7 @@ def search(need: str, n: int = 5, ydl_factory=yt_dlp.YoutubeDL) -> list[Candidat
 def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dlp.YoutubeDL) -> Path:
     """Copy a local file or download a URL into `<dir>/source/` and record it in project.yaml."""
     dir = dir.resolve()  # yt-dlp reports absolute download paths
+    require_source_section(dir)  # fail before any copy or download
     local = Path(target).expanduser()
     is_local = local.is_file()
     out_dir = dir / "source"
@@ -80,6 +81,7 @@ def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dl
         "merge_output_format": "mp4",
         "quiet": True,
         "no_warnings": True,
+        "noplaylist": True,  # a `&list=` URL means the one video, not the playlist
     }
 
     if is_local:
@@ -87,6 +89,8 @@ def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dl
     else:
         with ydl_factory({**ydl_opts, "skip_download": True}) as ydl:
             probe = _extract(ydl, target, download=False)
+        if probe.get("_type") == "playlist":
+            raise SourceError(f"{target} is a playlist; pass a single video URL")
         license_ = classify_license(probe)
     if license_ != "creativeCommon" and not i_have_rights:
         raise RightsError(
@@ -104,6 +108,8 @@ def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dl
             info = _extract(ydl, target, download=True)
         downloads = info.get("requested_downloads")
         file = Path(downloads[0]["filepath"]) if downloads else out_dir / f"{info['id']}.mp4"
+        if not file.is_file():
+            raise SourceError(f"download of {target} produced no file at {file}")
         origin, uploader, title = target, info.get("uploader"), info.get("title")
 
     meta = {

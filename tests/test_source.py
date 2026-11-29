@@ -9,7 +9,7 @@ from yt_dlp.utils import DownloadError
 
 from plot_twist_ads.cli import app
 from plot_twist_ads import source as source_mod
-from plot_twist_ads.errors import RightsError, SourceError
+from plot_twist_ads.errors import ProjectError, RightsError, SourceError
 from plot_twist_ads.source import Candidate, classify_license, fetch, search
 
 CC = "Creative Commons Attribution license (reuse allowed)"
@@ -205,3 +205,71 @@ def test_fetch_url_with_relative_project_dir(proj, monkeypatch):
     out = fetch(rel, "https://x/v", ydl_factory=AbsYDL)
     assert out == proj.resolve() / "source/v.mp4"
     assert yaml_load(proj)["source"]["file"] == "source/v.mp4"
+
+
+URL = "https://youtube.com/watch?v=v&list=RDv"
+
+
+def test_fetch_asks_yt_dlp_for_one_video(proj):
+    seen = []
+    base = fake(info=entry("v", CC))
+
+    class RecordingYDL(base):
+        def __init__(self, opts):
+            super().__init__(opts)
+            seen.append(opts)
+
+    fetch(proj, URL, i_have_rights=True, ydl_factory=RecordingYDL)
+    assert len(seen) == 2 and all(o.get("noplaylist") is True for o in seen)
+
+
+def test_fetch_rejects_playlist(proj):
+    playlist = {"_type": "playlist", "id": "PL1", "entries": []}
+    with pytest.raises(SourceError, match="is a playlist; pass a single video URL"):
+        fetch(proj, "https://youtube.com/playlist?list=PL1", i_have_rights=True, ydl_factory=fake(info=playlist))
+    assert not (proj / "source" / "metadata.json").exists()
+
+
+def test_fetch_fails_when_download_left_no_file(proj):
+    base = fake(info=entry("v", CC))
+
+    class NoFileYDL(base):
+        def extract_info(self, url, download=True):
+            return entry("v", CC)  # no `requested_downloads`, nothing written
+
+    with pytest.raises(SourceError, match="produced no file"):
+        fetch(proj, URL, i_have_rights=True, ydl_factory=NoFileYDL)
+    assert not (proj / "source" / "metadata.json").exists()
+    assert yaml_load(proj)["source"].get("file") in (None, "")
+
+
+def test_fetch_without_project_yaml_does_nothing(tmp_path):
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"0")
+
+    def never(opts):
+        pytest.fail("yt-dlp must not run")
+
+    with pytest.raises(ProjectError, match="run `plot-twist-ads init"):
+        fetch(tmp_path / "noproj", "https://youtube.com/watch?v=x", ydl_factory=never)
+    with pytest.raises(ProjectError, match="run `plot-twist-ads init"):
+        fetch(tmp_path / "noproj", str(clip), i_have_rights=True)
+    assert not (tmp_path / "noproj" / "source").exists()
+
+
+def test_fetch_project_without_source_mapping(tmp_path):
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"0")
+    proj = tmp_path / "p"
+    proj.mkdir()
+    (proj / "project.yaml").write_text("version: 1\n")
+    with pytest.raises(ProjectError, match="no `source:` mapping"):
+        fetch(proj, str(clip), i_have_rights=True)
+    assert not (proj / "source").exists()
+
+
+def test_cli_fetch_without_project_exits_2(tmp_path):
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"0")
+    r = CliRunner().invoke(app, ["-p", str(tmp_path / "noproj"), "fetch", str(clip), "--i-have-rights"])
+    assert r.exit_code == 2 and r.output.startswith("error:")
