@@ -1,0 +1,48 @@
+from pathlib import Path
+
+import click
+import typer
+
+from . import doctor, env
+from .errors import PtaError
+
+
+class _PtaGroup(typer.core.TyperGroup):
+    """Print PtaError as `error: <message>` and exit 2."""
+
+    def invoke(self, ctx: click.Context):
+        try:
+            return super().invoke(ctx)
+        except PtaError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(2) from e
+
+
+app = typer.Typer(cls=_PtaGroup, add_completion=False, no_args_is_help=True, help="Plot-twist promo video builder.")
+
+
+@app.callback()
+def main(
+    ctx: typer.Context,
+    project: Path = typer.Option(Path.cwd, "--project", "-p", help="Project directory.", show_default="cwd"),
+) -> None:
+    ctx.obj = {"project": project}
+
+
+@app.command("doctor")
+def doctor_cmd(
+    install_tts: bool = typer.Option(False, "--install-tts", help="Create the isolated voice-cloning venv first."),
+) -> None:
+    """Check ffmpeg, Chrome, device, stems and TTS."""
+    if install_tts:
+        env.install_tts()
+    failed = False
+    for c in doctor.run_checks():
+        mark = "✓" if c.ok else "✗"
+        line = f"{mark} {c.name}: {c.detail}" + (f" — {c.hint}" if c.hint else "")
+        if not c.ok and c.name not in doctor.REQUIRED:
+            line += " [optional]"
+        typer.echo(line)
+        failed |= not c.ok and c.name in doctor.REQUIRED
+    if failed:
+        raise typer.Exit(1)

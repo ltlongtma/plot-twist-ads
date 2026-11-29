@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "plot-twist-ads"
+version = "0.1.0"
+description = "Turn a source clip and a project.yaml into a 9:16 plot-twist promo video."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+  "typer",
+  "pydantic>=2",
+  "ruamel.yaml",
+  "jinja2",
+  "numpy",
+  "soundfile",
+  "librosa",
+  "faster-whisper",
+  "yt-dlp",
+  "playwright",
+  "pillow",
+]
+
+[project.optional-dependencies]
+stems = ["audio-separator[cpu]==0.48.*", "audioread"]
+dev = ["pytest"]
+
+[project.scripts]
+plot-twist-ads = "plot_twist_ads.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/plot_twist_ads"]
+
+[tool.pytest.ini_options]
+addopts = '-m "not slow"'
+markers = ["slow: needs model weights, the TTS venv or MPS/CUDA"]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = ["pytest"]

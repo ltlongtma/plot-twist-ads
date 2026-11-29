@@ -1,0 +1,13 @@
+work/
+out/
+source/
+*.mp4
+*.mov
+*.wav
+*.ckpt
+*.safetensors
+.venv/
+__pycache__/
+.pytest_cache/
+dist/
+*.egg-info
