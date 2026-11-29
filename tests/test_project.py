@@ -247,3 +247,18 @@ def test_init_cli_creates_dir_and_refuses_overwrite(tmp_path):
     assert ok.exit_code == 0 and (target / "project.yaml").is_file()
     again = runner.invoke(app, ["init", str(target)])
     assert again.exit_code == 2 and "already exists" in again.output
+
+
+def test_source_scope_ignores_script_errors(tmp_path):
+    root = make(tmp_path, {"source.range": [12.0, 20.0]})  # cues, twist, scenes now outside the range
+    with pytest.raises(ProjectError):
+        load_project(root, check_source=False)
+    p = load_project(root, check_source=False, scope="source")
+    assert p.source.range == (12.0, 20.0)
+
+
+def test_source_scope_still_checks_range_and_rights(tmp_path):
+    root = make(tmp_path, {"source.range": [5.0, 5.0], "source.license": "standard", "source.rights_confirmed": False})
+    with pytest.raises(ProjectError) as e:
+        load_project(root, check_source=False, scope="source")
+    assert "must have start before end" in str(e.value) and "rights_confirmed" in str(e.value)

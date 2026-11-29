@@ -9,6 +9,8 @@ from plot_twist_ads import analyze as analyze_mod
 from plot_twist_ads import whisper
 from plot_twist_ads.analyze import analyze, contact_sheet, detect_movie_box, scene_cuts
 from plot_twist_ads.cli import app
+from plot_twist_ads.errors import ProjectError
+from plot_twist_ads.project import load_project
 
 
 def test_movie_box_letterbox(letterboxed_clip):
@@ -48,7 +50,7 @@ def project(tmp_path, red_then_blue_clip, monkeypatch):
 
     def fake(x, lang=None, model="small"):
         calls.append(len(x))
-        return [whisper.Segment(0.5, 1.5, "hello there", [(0.5, 1.5, "hello there")])]
+        return [whisper.Segment(0.5, 1.5, "hello there", [(0.5, 0.9, " hello"), (1.0, 1.5, " there")])]
 
     monkeypatch.setattr(whisper, "transcribe", fake)
     return tmp_path, calls
@@ -65,6 +67,20 @@ def test_analyze_writes_absolute_times(project):
     assert (seg["start"], seg["end"], seg["text"]) == (2.5, 3.5, "hello there")
     assert abs(seg["median_st"] - 13.65) < 0.3 and abs(seg["rms"] - 0.0884) < 0.01
     assert calls == [8 * 16000]  # only source.range was transcribed
+
+
+def test_analyze_writes_word_timings(project):
+    d, _ = project
+    seg = json.loads(analyze(d).read_text())["segments"][0]
+    assert seg["words"] == [{"start": 2.5, "end": 2.9, "text": "hello"}, {"start": 3.0, "end": 3.5, "text": "there"}]
+
+
+def test_analyze_runs_before_the_script_fits_the_range(project):
+    d, _ = project
+    make(d, {"source.file": "source/s.mp4", "source.range": [1.0, 9.0], "twist": 0.5})  # twist outside the range
+    analyze(d)  # no ProjectError
+    with pytest.raises(ProjectError):
+        load_project(d)
 
 
 def test_analyze_is_cached(project, monkeypatch):

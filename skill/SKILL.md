@@ -63,9 +63,9 @@ plot-twist-ads -p my-promo fetch <URL|FILE> --i-have-rights
 plot-twist-ads -p my-promo analyze
 ```
 
-Set `source.range` first (seconds of the clip to use; the analysis covers only this range). Outputs:
+Set `source.range` first (seconds of the clip to use; the analysis covers only this range). `analyze` checks only `source` (file, range, rights): the placeholder cues, `twist` and `scenes` from `init` may sit outside the new range until you write them in steps 4–5. `dub`, `render` and `build` check everything. Outputs:
 
-- `work/analysis.json`: `movie_box`, scene `cuts`, and word-timed `segments` with `start`, `end`, `text`, `median_st` (median pitch, semitones relative to 100 Hz), `iqr_st`, `rms`. All times are absolute source seconds.
+- `work/analysis.json`: `movie_box`, scene `cuts`, and `segments` with `start`, `end`, `text`, `words` (each `{start, end, text}`), `median_st` (median pitch, semitones relative to 100 Hz), `iqr_st`, `rms`. All times are absolute source seconds.
 - `work/contact.jpg`: a labelled contact sheet. Look at it.
 
 Decide:
@@ -75,7 +75,7 @@ Decide:
 - **Speakers**: group segments by `median_st` (a gap of several semitones usually means a different voice) and confirm in the contact-sheet frames. Declare each in `dub.speakers` (for example `a: {}`, `b: {}`).
 - **Letterbox**: leave `layout.movie_box: auto`. If the box in `analysis.json` looks wrong against the contact sheet, set `[x, y, w, h]` in source pixels.
 
-`analyze` never changes `source.range`. When you edit `source.range`, set `scenes[-1].until` to the new `source.range[1]` too (validation refuses otherwise), then run `analyze` again.
+`analyze` never changes `source.range`. Before `build`, `scenes[-1].until` must equal `source.range[1]`.
 
 ### 4. Script
 

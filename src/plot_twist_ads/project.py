@@ -235,13 +235,20 @@ def _check_rights(p: Project) -> list[str]:
     return []
 
 
-def validate(p: Project, registry: dict[str, TemplateSpec], check_source: bool = True) -> list[str]:
-    """Cross-field rules; returns every error found."""
+def validate(
+    p: Project,
+    registry: dict[str, TemplateSpec],
+    check_source: bool = True,
+    scope: Literal["full", "source"] = "full",
+) -> list[str]:
+    """Cross-field rules; returns every error found. Scope "source" checks only the source (range, rights, file)."""
     errs: list[str] = []
     a, b = p.source.range
     if a >= b:
         errs.append(f"source.range [{a}, {b}] must have start before end")
     errs += _check_rights(p)
+    if scope == "source":
+        return errs + (_check_source(p) if check_source else [])
     errs += _check_cues(p)
     errs += _check_scenes(p, registry)
     errs += _check_brand(p)
@@ -285,7 +292,10 @@ def _read(dir: Path, y: YAML | None = None) -> Any:
 
 
 def load_project(
-    dir: Path, registry: dict[str, TemplateSpec] | None = None, check_source: bool = True
+    dir: Path,
+    registry: dict[str, TemplateSpec] | None = None,
+    check_source: bool = True,
+    scope: Literal["full", "source"] = "full",
 ) -> Project:
     """Load `<dir>/project.yaml`; raise one ProjectError listing every problem."""
     data = _read(dir)
@@ -295,7 +305,7 @@ def load_project(
         project = Project.model_validate({**data, "root": dir})
     except ValidationError as e:
         raise ProjectError(_format(e)) from e
-    errs = validate(project, load_registry() if registry is None else registry, check_source)
+    errs = validate(project, load_registry() if registry is None else registry, check_source, scope)
     if errs:
         raise ProjectError(errs)
     _resolve(project)
