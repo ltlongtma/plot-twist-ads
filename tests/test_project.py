@@ -77,6 +77,16 @@ def test_valid_loads(tmp_path, reg):
             "source.rights_confirmed must be true for license 'standard'",
         ),
         ({"twist": 12.0}, "twist 12.0 outside source.range [0.0, 10.0]"),
+        ({"cues[0].at": [3.0, 1.0]}, "cues[0].at must have start before end"),
+        ({"cues[0].at": [2.0, 2.0]}, "cues[0].at must have start before end"),
+        ({"cues[1].voice.prompt": [5.0, 4.0]}, "cues[1].voice.prompt must have start before end"),
+        ({"cues[1].voice.prompt": [3.5, 12.0]}, "cues[1].voice.prompt outside source.range"),
+        ({"source.range": [2, 10], "cues[0].at": [2.5, 3.0], "cues[1].voice.prompt": [1.0, 2.0]}, "cues[1].voice.prompt outside source.range"),
+        ({"cues[0].text": {"vi": "x", "en": "  "}}, "cues[0].text.en must not be empty"),
+        ({"cues[1].text": {"vi": "", "en": "x"}}, "cues[1].text.vi must not be empty"),
+        ({"layout.hook": {"vi": "x", "en": ""}}, "layout.hook.en must not be empty"),
+        ({"layout.hook": {"vi": " \t", "en": "x"}}, "layout.hook.vi must not be empty"),
+        ({"product.brand.logo": "assets/logo.png"}, "product.brand.logo 'assets/logo.png' not found"),
     ],
 )
 def test_errors(tmp_path, reg, changes, msg):
@@ -84,6 +94,18 @@ def test_errors(tmp_path, reg, changes, msg):
         load_project(make(tmp_path, changes), reg, check_source=False)
     assert msg in e.value.errors
     assert msg in str(e.value)
+
+
+def test_brand_font_must_be_a_font_family_name(tmp_path, reg):
+    with pytest.raises(ProjectError, match=r"product\.brand\.font"):
+        load_project(make(tmp_path, {"product.brand.font": "x;}</style>"}), reg, check_source=False)
+
+
+def test_existing_logo_loads_and_resolves_against_project(tmp_path, reg):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "logo.png").write_bytes(b"x")
+    p = load_project(make(tmp_path, {"product.brand.logo": "assets/logo.png"}), reg, check_source=False)
+    assert p.product.brand.logo == tmp_path / "assets" / "logo.png"
 
 
 def test_user_owned_with_rights_confirmed_ok(tmp_path, reg):

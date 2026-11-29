@@ -6,6 +6,7 @@ import pytest
 from conftest import (
     band_std,
     frame,
+    load_dub,
     luma_std,
     media_project,
     one_scene_project,
@@ -14,9 +15,10 @@ from conftest import (
 from typer.testing import CliRunner
 
 from plot_twist_ads.cli import app
-from plot_twist_ads.errors import ProjectError
+from plot_twist_ads.errors import ProjectError, RenderError
 from plot_twist_ads.media import probe
 from plot_twist_ads.render import scenes as scenes_mod
+from plot_twist_ads.render.overlay import jinja_env
 from plot_twist_ads.render.composite import prepare_audio, render
 from plot_twist_ads.render.scenes import check_scenes, render_scene
 from plot_twist_ads.templates import load_registry
@@ -151,6 +153,78 @@ def test_cli_render_with_mix(google_fonts, project_fixture, tmp_path):
     assert probe(video).has_audio
 
 
+def test_cli_render_mix_is_relative_to_the_project_not_the_cwd(tmp_path, monkeypatch):
+    project, elsewhere = tmp_path / "proj", tmp_path / "elsewhere"
+    (project / "work").mkdir(parents=True)
+    elsewhere.mkdir()
+    (project / "work" / "mix.wav").write_bytes(b"x")
+    seen = []
+    monkeypatch.setattr("plot_twist_ads.cli.composite.render", lambda d, mix=None: seen.append((d, mix)) or d / "out" / "video.mp4")
+    monkeypatch.chdir(elsewhere)
+    r = CliRunner().invoke(app, ["-p", str(project), "render", "--mix", "work/mix.wav"])
+    assert r.exit_code == 0, r.output
+    assert seen == [(project.resolve(), project.resolve() / "work" / "mix.wav")]
+
+
+def test_render_missing_mix_fails_before_rendering(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "mix.wav").write_bytes(b"x")  # in the cwd, but the project is elsewhere
+    project = tmp_path / "proj"
+    project.mkdir()
+    r = CliRunner().invoke(app, ["-p", str(project), "render", "--mix", "work/mix.wav"])
+    assert r.exit_code == 2 and r.output.startswith("error: mix file ") and "not found" in r.output
+    assert not (project / "work").exists() and not (project / "out").exists()
+
+
 def test_cli_render_reports_errors(tmp_path):
     r = CliRunner().invoke(app, ["-p", str(tmp_path), "render"])
     assert r.exit_code == 2 and r.output.startswith("error: ")
+
+
+def _brand_project(root, **brand):
+    """valid.yaml with a title scene (6 -> 8 s) and an end-card (8 -> 10 s), `brand` merged into product.brand."""
+    return load_dub(root, {f"product.brand.{k}": v for k, v in brand.items()})
+
+
+def test_brand_font_reaches_scene_pages_but_not_subtitles(tmp_path):
+    p = _brand_project(tmp_path, font="Open Sans")
+    scene = jinja_env().get_template("scenes/title.html").render(brand=p.product.brand, product=p.product, dur=2, kicker="k", title="t", subtitle="s", logo=None)
+    assert "family=Open+Sans&" in scene and "--font: 'Open Sans', Montserrat, sans-serif" in scene
+    subs = jinja_env().get_template("subtitles/subtitle.html").render(brand=p.product.brand, product=p.product, primary="x", secondary=None)
+    assert "Open" not in subs and "--font: 'Montserrat'" in subs
+    assert scenes_mod._fonts(p, p.scenes[0]) == ("Open Sans",)
+    (tmp_path / "d").mkdir()
+    default = _brand_project(tmp_path / "d")
+    assert scenes_mod._fonts(default, default.scenes[0]) == ("Montserrat",)
+
+
+def test_missing_brand_font_fails_the_scene(chrome, google_fonts, tmp_path):
+    p = _brand_project(tmp_path, font="NoSuchFontXyz")
+    with pytest.raises(RenderError, match="font 'NoSuchFontXyz' did not load"):
+        render_scene(chrome, p, 0, 6.0, tmp_path)
+
+
+def test_brand_font_renders(chrome, google_fonts, tmp_path):
+    p = _brand_project(tmp_path, font="Inter")
+    assert probe(render_scene(chrome, p, 0, 6.0, tmp_path)).duration == pytest.approx(2.0, abs=0.1)
+
+
+def _green_pixels(img) -> int:
+    return int(((img[..., 1] > 200) & (img[..., 0] < 60) & (img[..., 2] < 60)).sum())
+
+
+def test_logo_is_drawn_on_the_end_card_and_keys_the_cache(chrome, google_fonts, tmp_path):
+    from PIL import Image
+
+    Image.new("RGB", (200, 100), (0, 255, 0)).save(tmp_path / "logo.png")
+    p = _brand_project(tmp_path, logo="logo.png")
+    out = render_scene(chrome, p, 1, 8.0, tmp_path)
+    assert _green_pixels(frame(out, 1.5)) > 5000
+    (tmp_path / "plain").mkdir()
+    plain = _brand_project(tmp_path / "plain")
+    assert _green_pixels(frame(render_scene(chrome, plain, 1, 8.0, tmp_path / "plain"), 1.5)) == 0
+    mtime = out.stat().st_mtime_ns
+    assert render_scene(chrome, p, 1, 8.0, tmp_path).stat().st_mtime_ns == mtime  # cached
+    Image.new("RGB", (200, 100), (0, 0, 255)).save(tmp_path / "logo.png")
+    assert _green_pixels(frame(render_scene(chrome, p, 1, 8.0, tmp_path), 1.5)) == 0  # new bytes, new render

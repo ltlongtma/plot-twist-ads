@@ -139,9 +139,27 @@ def test_build_rerenders_after_video_overwritten_elsewhere(project_fixture, chro
     assert len(calls) == 2
 
 
-def test_build_with_missing_logo_does_not_break_cache(project_fixture, chrome, google_fonts):
-    set_yaml(project_fixture.root, {"product.brand.logo": "nope.png"})
+def test_build_rerenders_when_the_logo_changes(project_fixture, chrome, google_fonts, monkeypatch):
+    from PIL import Image
+
+    logo = project_fixture.root / "logo.png"
+    Image.new("RGB", (200, 100), (0, 255, 0)).save(logo)
+    set_yaml(project_fixture.root, {"product.brand.logo": "logo.png"})
+    calls = []
+    real = build_mod.composite.render
+    monkeypatch.setattr(build_mod.composite, "render", lambda d, m=None, c=None: calls.append(m) or real(d, m, c))
     build(project_fixture.root, chrome=chrome)
+    build(project_fixture.root, chrome=chrome)
+    assert len(calls) == 1
+    Image.new("RGB", (200, 100), (0, 0, 255)).save(logo)
+    build(project_fixture.root, chrome=chrome)
+    assert len(calls) == 2
+
+
+def test_build_with_missing_logo_fails_validation(project_fixture):
+    set_yaml(project_fixture.root, {"product.brand.logo": "nope.png"})
+    with pytest.raises(ProjectError, match=r"product\.brand\.logo 'nope\.png' not found"):
+        build(project_fixture.root)
 
 
 def test_cli_build_prints_report_path(project_fixture, monkeypatch):

@@ -8,9 +8,10 @@ from pathlib import Path
 from typing import Literal
 
 import yt_dlp
+from yt_dlp.utils import DownloadError
 
 from .env import with_retries
-from .errors import RightsError
+from .errors import RightsError, SourceError
 from .project import save_source
 
 License = Literal["creativeCommon", "standard", "user-owned"]
@@ -38,11 +39,19 @@ def classify_license(info: dict | None) -> License:
     return "standard"
 
 
+def _extract(ydl, url: str, download: bool):
+    """`ydl.extract_info` with retries; a yt-dlp failure becomes a SourceError."""
+    try:
+        return with_retries(lambda: ydl.extract_info(url, download=download))
+    except DownloadError as e:
+        raise SourceError(f"could not read {url}: {e}") from e
+
+
 def search(need: str, n: int = 5, ydl_factory=yt_dlp.YoutubeDL) -> list[Candidate]:
     """Return up to `n` clips for `need`: no live streams, none over 10 min, Creative Commons first."""
-    opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+    opts = {"quiet": True, "no_warnings": True, "skip_download": True, "ignoreerrors": True}  # one bad result must not abort the search
     with ydl_factory(opts) as ydl:
-        result = with_retries(lambda: ydl.extract_info(f"ytsearch{2 * n}:{need}", download=False))
+        result = _extract(ydl, f"ytsearch{2 * n}:{need}", download=False)
     candidates = [
         Candidate(
             url=e.get("webpage_url") or e["url"],
@@ -77,7 +86,7 @@ def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dl
         license_: License = classify_license(None)
     else:
         with ydl_factory({**ydl_opts, "skip_download": True}) as ydl:
-            probe = with_retries(lambda: ydl.extract_info(target, download=False))
+            probe = _extract(ydl, target, download=False)
         license_ = classify_license(probe)
     if license_ != "creativeCommon" and not i_have_rights:
         raise RightsError(
@@ -92,7 +101,7 @@ def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dl
         origin, uploader, title = str(local.resolve()), None, local.stem
     else:
         with ydl_factory(ydl_opts) as ydl:
-            info = with_retries(lambda: ydl.extract_info(target, download=True))
+            info = _extract(ydl, target, download=True)
         downloads = info.get("requested_downloads")
         file = Path(downloads[0]["filepath"]) if downloads else out_dir / f"{info['id']}.mp4"
         origin, uploader, title = target, info.get("uploader"), info.get("title")

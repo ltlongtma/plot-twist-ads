@@ -44,7 +44,7 @@ def build(dir: Path, *, chrome: Chrome | None = None) -> Path:
 
     work = project.root / "work"
     video = project.root / "out" / "video.mp4"
-    sources = [project.source.file, *(s.media for s in project.scenes)]
+    sources = [project.source.file, project.product.brand.logo, *(s.media for s in project.scenes)]
     key = cache.cache_key(
         project.root / "project.yaml",
         mix_path,

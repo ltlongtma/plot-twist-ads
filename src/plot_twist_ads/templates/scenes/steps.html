@@ -4,7 +4,7 @@
 <div style="position:relative;display:flex;flex-direction:column;gap:34px">
 <div style="position:absolute;left:30px;top:32px;bottom:32px;width:4px;background:var(--brand);opacity:0.35;transform-origin:top;animation:grow {{ '%0.3f'|format(step * steps|length) }}s linear 0.15s both"></div>
 {%- for s in steps %}
-<div style="display:flex;align-items:center;gap:26px;position:relative"><span style="flex:none;width:64px;height:64px;border-radius:50%;background:var(--brand);color:#111;font:800 30px Montserrat;display:flex;align-items:center;justify-content:center;{{ anim('pop', 0.15 + step * loop.index0, 0.35) }}">{{ loop.index }}</span><span style="font:700 44px/1.2 Montserrat">{{ stagger([s], 0.2 + step * loop.index0, 0, 0.35) }}</span></div>
+<div style="display:flex;align-items:center;gap:26px;position:relative"><span style="flex:none;width:64px;height:64px;border-radius:50%;background:var(--brand);color:#111;font:800 30px var(--font);display:flex;align-items:center;justify-content:center;{{ anim('pop', 0.15 + step * loop.index0, 0.35) }}">{{ loop.index }}</span><span style="font:700 44px/1.2 var(--font)">{{ stagger([s], 0.2 + step * loop.index0, 0, 0.35) }}</span></div>
 {%- endfor %}
 </div></div>{% endset -%}
 {{ scene(inner, dur) }}

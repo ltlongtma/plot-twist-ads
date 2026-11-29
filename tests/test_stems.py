@@ -31,8 +31,9 @@ def test_pick_outputs_missing_stem(tmp_path):
 
 def test_missing_extra(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "audio_separator", None)
-    with pytest.raises(DubError, match=r"plot-twist-ads\[stems\]"):
+    with pytest.raises(DubError, match=r"plot-twist-ads\[stems\]") as e:
         separate(tmp_path / "a.mp4", 0, 1, tmp_path)
+    assert "uv tool install" in str(e.value) and "pip install" in str(e.value)
 
 
 @pytest.mark.slow

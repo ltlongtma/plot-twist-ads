@@ -97,10 +97,13 @@ def dub_cmd(ctx: typer.Context) -> None:
 @app.command("render")
 def render_cmd(
     ctx: typer.Context,
-    mix_file: Path | None = typer.Option(None, "--mix", help="Audio to use instead of the source audio, e.g. work/mix.wav."),
+    mix_file: Path | None = typer.Option(
+        None, "--mix", help="Audio to use instead of the source audio, e.g. work/mix.wav (relative paths are inside the project)."
+    ),
 ) -> None:
     """Render out/video.mp4: movie band, hook, product scenes and subtitles."""
-    typer.echo(f"wrote {composite.render(ctx.obj['project'], mix_file)}")
+    project = ctx.obj["project"]
+    typer.echo(f"wrote {composite.render(project, None if mix_file is None else project / mix_file)}")
 
 
 @app.command("build")

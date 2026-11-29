@@ -12,6 +12,10 @@ class RightsError(PtaError):
     pass
 
 
+class SourceError(PtaError):
+    pass
+
+
 class ToolError(PtaError):
     pass
 

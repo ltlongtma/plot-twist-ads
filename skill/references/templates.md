@@ -1,6 +1,6 @@
 # Scene templates
 
-`scenes` run from `twist` to `source.range[1]`. Each scene has `until` (absolute source seconds, strictly increasing, the last equal to `source.range[1]`) and exactly one of `template`, `media` or `screenshot`. Template `params` must use only the fields listed below; fields without "required" are optional. Brand colour and font come from `product.brand`.
+`scenes` run from `twist` to `source.range[1]`. Each scene has `until` (absolute source seconds, strictly increasing, the last equal to `source.range[1]`) and exactly one of `template`, `media` or `screenshot`. Template `params` must use only the fields listed below; fields without "required" are optional. Brand colour (`product.brand.primary`) and font (`product.brand.font`, a Google Fonts family name such as `Inter`; default in the skeleton is `Montserrat`) apply to every template scene. A missing font fails the render with `font '<name>' did not load`. Subtitles and the hook always use Montserrat.
 
 Unknown params, missing required params and wrong types fail validation with the field path, for example `scenes[1].params missing field 'title'`.
 
@@ -112,7 +112,7 @@ A headline, an optional big price and a call-to-action button.
 
 ## end-card
 
-The last scene: product name, a typed url, a tagline and a small credit line at the bottom.
+The last scene: the brand logo when `product.brand.logo` is set (a path inside the project, checked by validation), product name, a typed url, a tagline and a small credit line at the bottom.
 
 | Param | Type | Required |
 |---|---|---|

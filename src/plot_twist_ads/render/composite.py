@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..analyze import analyze
 from ..dub.mix import LIMITER
+from ..errors import ToolError
 from ..media import probe, run
 from ..project import Project, load_project
 from .chrome import Chrome
@@ -78,6 +79,8 @@ def render(dir: Path, mix: Path | None = None, chrome: Chrome | None = None) -> 
     """Render `out/video.mp4` from project.yaml; `mix` replaces the source audio (e.g. the dub mix). Always renders.
 
     A `chrome` that is already running is reused (one browser per thread); otherwise one is started."""
+    if mix is not None and not mix.is_file():
+        raise ToolError(f"mix file {mix} not found")
     project = load_project(dir)
     check_scenes(project)
     geo = geometry(resolve_movie_box(project))

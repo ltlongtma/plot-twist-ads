@@ -14,6 +14,7 @@ DEFAULT_FONTS = ("Montserrat",)
 
 _MISSING_FONTS = """async ([families, ms]) => {
   await Promise.race([document.fonts.ready, new Promise(done => setTimeout(done, ms))]);
+  await Promise.all(Array.from(document.images, img => img.decode().catch(() => {})));
   const loaded = new Set();
   for (const f of document.fonts) if (f.status === 'loaded') loaded.add(f.family.replace(/^["']|["']$/g, ''));
   return families.filter(f => !loaded.has(f));

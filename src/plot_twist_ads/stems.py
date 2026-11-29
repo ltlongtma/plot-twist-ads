@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import cache, media
-from .env import MODELS_DIR, with_retries
+from .env import MODELS_DIR, STEMS_INSTALL, with_retries
 from .errors import DubError, ToolError
 
 MODEL = "vocals_mel_band_roformer.ckpt"
@@ -32,7 +32,7 @@ def separate(source: Path, start: float, end: float, work: Path) -> Stems:
     try:
         from audio_separator.separator import Separator
     except ImportError as e:
-        raise DubError("vocal separation needs: pip install 'plot-twist-ads[stems]'") from e
+        raise DubError(f"vocal separation needs the stems extra: {STEMS_INSTALL}") from e
 
     out_dir = work / "stems"
     key = cache.cache_key(source, start, end, "roformer")

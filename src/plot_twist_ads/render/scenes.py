@@ -1,5 +1,7 @@
 """Scene videos: templates, images, clips and web pages, each rendered to a 1080x1920 30 fps mp4."""
 
+import base64
+import mimetypes
 from pathlib import Path
 
 from PIL import Image
@@ -9,7 +11,7 @@ from ..errors import ProjectError
 from ..media import run
 from ..project import Project, Scene
 from ..templates import DEFAULT_ROOT, load_registry
-from .chrome import DEFAULT_FONTS, Chrome
+from .chrome import Chrome
 from .layout import HEIGHT, WIDTH
 from .overlay import FPS, jinja_env
 
@@ -59,11 +61,22 @@ def check_scenes(project: Project) -> None:
         raise ProjectError(errs)
 
 
-def _fonts(scene: Scene) -> tuple[str, ...]:
-    """Families the page must have loaded: the mono font only where the template shows monospace text."""
+def _fonts(project: Project, scene: Scene) -> tuple[str, ...]:
+    """Families the page must have loaded: the brand font (Montserrat is only its fallback, so it is not checked when the brand
+    font differs), and the mono font only where the template shows monospace text."""
+    fonts = (project.product.brand.font,)
     if scene.template == "terminal" or (scene.template == "end-card" and scene.params.get("url")):
-        return (*DEFAULT_FONTS, MONO)
-    return DEFAULT_FONTS
+        fonts += (MONO,)
+    return fonts
+
+
+def _logo_uri(project: Project) -> str | None:
+    """`product.brand.logo` as a data URI (a page set from a string cannot load file:// images)."""
+    logo = project.product.brand.logo
+    if logo is None:
+        return None
+    mime = mimetypes.guess_type(logo.name)[0] or "image/png"
+    return f"data:{mime};base64,{base64.b64encode(logo.read_bytes()).decode()}"
 
 
 def _encode(inputs: list[str], graph: str, frames: int, out: Path) -> Path:
@@ -96,9 +109,9 @@ def _template(chrome: Chrome, project: Project, scene: Scene, dur: float, out: P
     spec = load_registry()[scene.template]
     ctx = {f: scene.params.get(f) for f in spec.fields}
     html = jinja_env().get_template(f"scenes/{scene.template}.html").render(
-        brand=project.product.brand, product=project.product, dur=dur, **ctx
+        brand=project.product.brand, product=project.product, dur=dur, logo=_logo_uri(project), **ctx
     )
-    return chrome.film(html, out, dur, WIDTH, HEIGHT, FPS, fonts=_fonts(scene))
+    return chrome.film(html, out, dur, WIDTH, HEIGHT, FPS, fonts=_fonts(project, scene))
 
 
 def render_scene(chrome: Chrome, project: Project, i: int, start: float, work: Path) -> Path:
@@ -109,7 +122,7 @@ def render_scene(chrome: Chrome, project: Project, i: int, start: float, work: P
     out = work / "scenes" / f"scene{i}.mp4"
     parts: list = [scene.model_dump(mode="json"), project.product.model_dump(mode="json"), start, scene.media]
     if scene.template:
-        parts += [load_registry()[scene.template].path, DEFAULT_ROOT / "macros.html", DEFAULT_ROOT / "base.css"]
+        parts += [load_registry()[scene.template].path, DEFAULT_ROOT / "macros.html", DEFAULT_ROOT / "base.css", project.product.brand.logo]
     key = cache_key(*parts)
     if out.is_file() and is_fresh(work / "scenes", f"scene{i}", key):
         return out

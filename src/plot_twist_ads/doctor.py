@@ -56,7 +56,7 @@ def _stems() -> Check:
     try:
         importlib.import_module("audio_separator")
     except Exception as e:
-        return Check("stems", False, f"audio_separator not importable ({type(e).__name__})", "optional: uv tool install 'plot-twist-ads[stems]'")
+        return Check("stems", False, f"audio_separator not importable ({type(e).__name__})", f"optional, needed for dubbing: {env.STEMS_INSTALL}")
     return Check("stems", True, "audio_separator importable", "")
 
 

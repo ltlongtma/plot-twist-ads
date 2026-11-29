@@ -23,7 +23,7 @@ class _Model(BaseModel):
 
 class Brand(_Model):
     primary: Annotated[str, Field(pattern=r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
-    font: str
+    font: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ]*$")]  # a Google Fonts family name
     logo: Path | None = None
 
 
@@ -125,6 +125,8 @@ def _check_cues(p: Project) -> list[str]:
     a, b = p.source.range
     for i, cue in enumerate(p.cues):
         start, end = cue.at
+        if start >= end:
+            errs.append(f"cues[{i}].at must have start before end")
         if i and start < p.cues[i - 1].at[0]:
             errs.append(f"cues[{i}].at starts before cues[{i - 1}].at")
         elif i and p.cues[i - 1].at[1] > start:
@@ -134,8 +136,18 @@ def _check_cues(p: Project) -> list[str]:
         for lang in p.subtitles.languages:
             if lang not in cue.text:
                 errs.append(f"cues[{i}].text missing '{lang}'")
-        if not isinstance(cue.voice, str) and cue.voice.speaker not in p.dub.speakers:
+            elif not cue.text[lang].strip():
+                errs.append(f"cues[{i}].text.{lang} must not be empty")
+        if isinstance(cue.voice, str):
+            continue
+        if cue.voice.speaker not in p.dub.speakers:
             errs.append(f"cues[{i}].voice.speaker '{cue.voice.speaker}' not in dub.speakers")
+        if cue.voice.prompt is not None:
+            ps, pe = cue.voice.prompt
+            if ps >= pe:
+                errs.append(f"cues[{i}].voice.prompt must have start before end")
+            elif ps < a or pe > b:
+                errs.append(f"cues[{i}].voice.prompt outside source.range")
     return errs
 
 
@@ -192,6 +204,13 @@ def _check_source(p: Project) -> list[str]:
     return [f"source.range[1] {end} exceeds source duration {duration}"] if end > duration else []
 
 
+def _check_brand(p: Project) -> list[str]:
+    logo = p.product.brand.logo
+    if logo is not None and not (p.root / logo).is_file():
+        return [f"product.brand.logo '{logo}' not found"]
+    return []
+
+
 def validate(p: Project, registry: dict[str, TemplateSpec], check_source: bool = True) -> list[str]:
     """Cross-field rules; returns every error found."""
     errs: list[str] = []
@@ -202,9 +221,12 @@ def validate(p: Project, registry: dict[str, TemplateSpec], check_source: bool =
         errs.append(f"source.rights_confirmed must be true for license '{p.source.license}'")
     errs += _check_cues(p)
     errs += _check_scenes(p, registry)
+    errs += _check_brand(p)
     for lang in p.subtitles.languages:
         if lang not in p.layout.hook:
             errs.append(f"layout.hook missing '{lang}'")
+        elif not p.layout.hook[lang].strip():
+            errs.append(f"layout.hook.{lang} must not be empty")
     if check_source:
         errs += _check_source(p)
     return errs

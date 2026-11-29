@@ -17,7 +17,7 @@ References (read when you reach that step):
 
 ## Before you start
 
-Run `plot-twist-ads doctor`. It checks ffmpeg, Chrome, the compute device (MPS/CUDA/CPU), vocal separation and the voice-cloning venv. Required checks must pass. If the TTS check fails and the user wants dubbing, run `plot-twist-ads doctor --install-tts` once (it downloads model weights; tell the user first). Dubbing languages: `ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh`. For any other language (for example Vietnamese) set `dub.language` to it anyway: the build gives subtitles only, keeps the original audio, and writes `dub.status: skipped` into the report.
+Run `plot-twist-ads doctor`. It checks ffmpeg, Chrome, the compute device (MPS/CUDA/CPU), vocal separation and the voice-cloning venv. Required checks must pass. Dubbing needs two optional installs: the `[stems]` extra for vocal separation (`uv tool install 'plot-twist-ads[stems]'`, or `pip install 'plot-twist-ads[stems]'` inside a venv) and the voice-cloning venv (`plot-twist-ads doctor --install-tts`, run once; it downloads model weights, so tell the user first). If either doctor check fails and the user wants dubbing, install it. Without them a dubbed build stops with an `error:` line. Dubbing languages: `ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh`. For any other language (for example Vietnamese) set `dub.language` to it anyway: the build gives subtitles only, keeps the original audio, and writes `dub.status: skipped` into the report, and neither install is needed.
 
 ## Workflow
 
@@ -25,7 +25,7 @@ Follow the seven steps in order.
 
 ### 1. Brief
 
-Ask for what you do not know: product (name, url, pitch, brand colour and font), audience, **channel** (internal or public: this sets the legal warning level), subtitle languages, target length, tone. Scaffold the project:
+Ask for what you do not know: product (name, url, pitch, brand colour and font, and a logo file if there is one), audience, **channel** (internal or public: this sets the legal warning level), subtitle languages, target length, tone. Scaffold the project:
 
 ```sh
 plot-twist-ads init my-promo
@@ -55,7 +55,7 @@ It prints a JSON array of candidates (Creative Commons first) with link, duratio
 plot-twist-ads -p my-promo fetch <URL|FILE> --i-have-rights
 ```
 
-`fetch` writes the clip into `source/` and records `source.file`, `source.origin`, `source.license` and `source.rights_confirmed` in `project.yaml`. For a clip the user owns, set `source.license: user-owned` and then fetch with the flag after they confirm.
+`fetch` writes the clip into `source/` and records `source.file`, `source.origin`, `source.license` and `source.rights_confirmed` in `project.yaml`, overwriting what was there. A local file is recorded as `user-owned`; a URL gets the license YouTube reports. For a clip the user owns, fetch it with the flag after they confirm.
 
 ### 3. Analyze
 
@@ -75,7 +75,7 @@ Decide:
 - **Speakers**: group segments by `median_st` (a gap of several semitones usually means a different voice) and confirm in the contact-sheet frames. Declare each in `dub.speakers` (for example `a: {}`, `b: {}`).
 - **Letterbox**: leave `layout.movie_box: auto`. If the box in `analysis.json` looks wrong against the contact sheet, set `[x, y, w, h]` in source pixels.
 
-If `analyze` changed the range or you edit `source.range`, run it again.
+`analyze` never changes `source.range`. When you edit `source.range`, set `scenes[-1].until` to the new `source.range[1]` too (validation refuses otherwise), then run `analyze` again.
 
 ### 4. Script
 

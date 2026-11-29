@@ -14,7 +14,7 @@ import numpy as np
 from .. import env, media, whisper
 from ..audio import pitch, trim, voiced_span
 from ..errors import DubError
-from ..project import Project, Voice
+from ..project import Cue, Project, Voice
 from ..stems import Stems
 from . import plan
 
@@ -97,13 +97,17 @@ def _nan(v: float | None) -> float:
     return float("nan") if v is None else v
 
 
-def _analyze(path: Path, say: str, language: str, exaggeration: float, seed: int) -> plan.TakeStats:
+def _match(heard: str, cue: Cue, language: str) -> float:
+    """How well `heard` matches `voice.say` or, when the cue has one, the subtitle in the dub language (the better of the two)."""
+    targets = [cue.voice.say, *([cue.text[language]] if language in cue.text else [])]
+    return max(plan.match_ratio(heard, t) for t in targets)
+
+
+def _analyze(path: Path, cue: Cue, language: str, exaggeration: float, seed: int) -> plan.TakeStats:
     x = trim(media.load_wav(path, plan.SR))
     heard = whisper.heard(media.load_wav(path, 16000), language)
     median, iqr = pitch(x)
-    return plan.TakeStats(
-        path, exaggeration, seed, heard, plan.match_ratio(heard, say), median, iqr, len(x) / plan.SR
-    )
+    return plan.TakeStats(path, exaggeration, seed, heard, _match(heard, cue, language), median, iqr, len(x) / plan.SR)
 
 
 def generate(
@@ -141,14 +145,13 @@ def generate(
 
     result: dict[int, list[plan.TakeStats]] = {}
     for i, takes in wanted.items():
-        say = project.cues[i].voice.say
+        cue = project.cues[i]
         result[i] = []
         for path, exaggeration, seed in takes:
             if path.name not in cache:
-                s = _analyze(path, say, language, exaggeration, seed)
-                cache[path.name] = {
+                s = _analyze(path, cue, language, exaggeration, seed)
+                cache[path.name] = {  # no match: it depends on the cue text, which the take key does not cover
                     "heard": s.heard,
-                    "match": s.match,
                     "median_st": None if math.isnan(s.median_st) else s.median_st,
                     "iqr_st": None if math.isnan(s.iqr_st) else s.iqr_st,
                     "duration": s.duration,
@@ -156,8 +159,9 @@ def generate(
             c = cache[path.name]
             result[i].append(
                 plan.TakeStats(
-                    path, exaggeration, seed, c["heard"], c["match"], _nan(c["median_st"]), _nan(c["iqr_st"]), c["duration"]
-                )
+                    path, exaggeration, seed, c["heard"], _match(c["heard"], cue, language),
+                    _nan(c["median_st"]), _nan(c["iqr_st"]), c["duration"],
+                )  # fmt: skip
             )
     cache_file.write_text(json.dumps(cache, indent=1), encoding="utf-8")
     return result

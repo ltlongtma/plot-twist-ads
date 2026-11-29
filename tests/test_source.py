@@ -5,9 +5,11 @@ import pytest
 from conftest import make
 from ruamel.yaml import YAML
 from typer.testing import CliRunner
+from yt_dlp.utils import DownloadError
 
 from plot_twist_ads.cli import app
-from plot_twist_ads.errors import RightsError
+from plot_twist_ads import source as source_mod
+from plot_twist_ads.errors import RightsError, SourceError
 from plot_twist_ads.source import Candidate, classify_license, fetch, search
 
 CC = "Creative Commons Attribution license (reuse allowed)"
@@ -81,6 +83,45 @@ def test_search_filters_and_orders():
 def test_search_returns_at_most_n():
     c = search("q", n=1, ydl_factory=fake(entries=[entry("a"), entry("b", CC), entry("c", CC)]))
     assert [x.url for x in c] == ["https://x/b"]
+
+
+def test_search_ignores_failed_entries(monkeypatch):
+    seen = []
+
+    def factory(opts):
+        seen.append(opts)
+        return fake(entries=[None, entry("a", CC), None])(opts)
+
+    c = search("q", n=3, ydl_factory=factory)
+    assert seen[0]["ignoreerrors"] is True
+    assert [x.url for x in c] == ["https://x/a"]
+
+
+class FailingYDL:
+    def __init__(self, opts):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def extract_info(self, url, download=True):
+        raise DownloadError("Sign in to confirm you are not a bot")
+
+
+def test_search_wraps_download_errors(monkeypatch):
+    monkeypatch.setattr(source_mod, "with_retries", lambda fn: fn())
+    with pytest.raises(SourceError, match="not a bot"):
+        search("q", ydl_factory=FailingYDL)
+
+
+def test_fetch_wraps_download_errors(proj, monkeypatch):
+    monkeypatch.setattr(source_mod, "with_retries", lambda fn: fn())
+    with pytest.raises(SourceError, match="https://x/v.*not a bot"):
+        fetch(proj, "https://x/v", ydl_factory=FailingYDL)
+    assert not (proj / "source").exists()
 
 
 def test_fetch_refuses_without_rights(proj):

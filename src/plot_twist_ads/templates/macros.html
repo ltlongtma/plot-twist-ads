@@ -34,10 +34,12 @@ animation:{{ k }} {{ "%0.3f"|format(d) }}s {{ ease }} {{ "%0.3f"|format(t) }}s b
 {% endfor -%}
 {%- endmacro %}
 
-{#- Full HTML document: fonts, base.css and `css` (extra rules), `inner` as body, viewport height `h`. Needs `brand` in context. -#}
-{% macro page(inner, h=1920, css='') -%}
-<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"><style>
-:root { --brand: {{ brand.primary }}; }
+{#- Full HTML document: fonts, base.css and `css` (extra rules), `inner` as body, viewport height `h`. Needs `brand` in context.
+    `brand_font` makes `product.brand.font` the page font (Google Fonts, `--font`); otherwise the page is Montserrat. -#}
+{% macro page(inner, h=1920, css='', brand_font=False) -%}
+{% set font = brand.font if brand_font else 'Montserrat' -%}
+<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=JetBrains+Mono:wght@400;700{% if font != 'Montserrat' %}&family={{ font|replace(' ', '+') }}{% endif %}&display=swap" rel="stylesheet"><style>
+:root { --brand: {{ brand.primary }}; --font: '{{ font }}', Montserrat, sans-serif; }
 {% include "base.css" %}
 html,body{height:{{ h }}px}
 {{ css }}</style><body>{{ inner }}</body>
@@ -46,5 +48,5 @@ html,body{height:{{ h }}px}
 {#- Slow camera push-in over the whole scene plus a short blur-zoom entrance. -#}
 {% macro scene(inner, dur, enter=0.28) -%}
 {% set body %}<div class="cam" style="animation:push {{ "%0.3f"|format(dur) }}s linear 0s both"><div class="in" style="{{ anim('enter', 0, enter) }}">{{ inner }}</div></div>{% endset -%}
-{{ page(body) }}
+{{ page(body, brand_font=True) }}
 {%- endmacro %}

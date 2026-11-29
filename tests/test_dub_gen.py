@@ -6,7 +6,7 @@ import pytest
 from conftest import FIXTURES, load_dub, stems_from, voice_tone
 
 from plot_twist_ads import whisper
-from plot_twist_ads.dub import gen
+from plot_twist_ads.dub import gen, plan
 from plot_twist_ads.dub.gen import generate, make_prompts, run_worker
 from plot_twist_ads.dub.plan import SR
 from plot_twist_ads.env import tts_python
@@ -95,6 +95,18 @@ def test_generate_only_missing(dub_project, voiced_stems, fake, tmp_path):
     again = generate(dub_project, voiced_stems, work, python=Path(sys.executable), script=fake)
     assert len(calls(tmp_path)) == 1
     assert again == g
+
+
+def test_match_takes_the_better_of_say_and_the_subtitle(voiced_stems, fake, tmp_path):
+    (tmp_path / "p").mkdir()
+    project = load_dub(tmp_path / "p", {"cues[1].voice.say": "Gud bye"})  # phonetic say; Whisper writes the real spelling
+    assert plan.match_ratio("Goodbye", "Gud bye") < 0.9
+    work = project.root / "work"
+    g = generate(project, voiced_stems, work, python=Path(sys.executable), script=fake)
+    assert all(t.match == 1.0 for t in g[1])  # heard "Goodbye" equals the English subtitle
+    project.cues[1].text["en"] = "Something else entirely"  # takes are reused (the take key ignores text) but rescored
+    again = generate(project, voiced_stems, work, python=Path(sys.executable), script=fake)
+    assert len(calls(tmp_path)) == 1 and all(t.match < 0.9 for t in again[1])
 
 
 def test_generate_regenerates_deleted_take(dub_project, voiced_stems, fake, tmp_path):

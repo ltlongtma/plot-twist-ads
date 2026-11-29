@@ -19,8 +19,8 @@ plot-twist-ads init my-promo          # write a project.yaml skeleton
 plot-twist-ads search "<what you need>"
 plot-twist-ads -p my-promo fetch <url>
 plot-twist-ads -p my-promo analyze    # transcript, letterbox box, scene cuts, pitch, contact sheet
-plot-twist-ads -p my-promo dub        # re-voice the chosen lines
-plot-twist-ads -p my-promo render     # subtitles, hook, product scenes, composite
+plot-twist-ads -p my-promo dub        # re-voice the chosen lines (needs the [stems] extra and doctor --install-tts)
+plot-twist-ads -p my-promo render --mix work/mix.wav   # subtitles, hook, product scenes, composite with the dub (leave --mix out for the original audio)
 plot-twist-ads -p my-promo build      # everything, cached, with out/report.json
 plot-twist-ads doctor                 # check ffmpeg, Chrome, device, stems, TTS
 ```

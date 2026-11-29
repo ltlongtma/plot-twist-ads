@@ -1,8 +1,9 @@
 import shutil
+import sys
 
 from typer.testing import CliRunner
 
-from plot_twist_ads import cli, doctor
+from plot_twist_ads import cli, doctor, env
 from plot_twist_ads.doctor import Check, run_checks
 
 
@@ -16,6 +17,12 @@ def test_missing_tts_interpreter_is_a_failing_check(monkeypatch, tmp_path):
     monkeypatch.setenv("PTA_TTS_PYTHON", str(tmp_path / "nope"))
     c = {c.name: c for c in run_checks()}["tts"]
     assert not c.ok and "doctor --install-tts" in c.hint
+
+
+def test_stems_hint_matches_the_dub_error(monkeypatch):
+    monkeypatch.setitem(sys.modules, "audio_separator", None)
+    c = doctor._stems()
+    assert not c.ok and env.STEMS_INSTALL in c.hint and "plot-twist-ads[stems]" in c.hint
 
 
 def _checks(**ok):
