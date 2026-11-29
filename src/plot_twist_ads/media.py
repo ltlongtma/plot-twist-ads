@@ -70,7 +70,7 @@ def load_wav(path: Path, sr: int = 44100, start: float = 0, end: float | None = 
     if end is not None:
         cmd += ["-t", f"{end - start:.6f}"]
     cmd += ["-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"]
-    return np.frombuffer(_run(cmd), dtype="<f4").astype(np.float32, copy=False)
+    return np.frombuffer(bytearray(_run(cmd)), dtype="<f4").astype(np.float32, copy=False)
 
 
 def write_wav(path: Path, x: np.ndarray, sr: int = 44100) -> Path:

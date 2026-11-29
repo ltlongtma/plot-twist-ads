@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from plot_twist_ads.cache import cache_key, is_fresh, mark
+from plot_twist_ads import env
 from plot_twist_ads.env import tts_python, with_retries
 from plot_twist_ads.errors import DubError, ProjectError, PtaError, ToolError
 from plot_twist_ads.media import load_wav, probe, run, write_wav
@@ -74,7 +75,7 @@ def test_load_wav_roundtrip_and_probe(tmp_path):
     x = np.sin(2 * np.pi * 440 * np.arange(44100) / 44100).astype(np.float32) * 0.5
     p = write_wav(tmp_path / "t.wav", x)
     y = load_wav(p, start=0.25, end=0.75)
-    assert y.dtype == np.float32 and y.ndim == 1
+    assert y.dtype == np.float32 and y.ndim == 1 and y.flags.writeable
     assert abs(len(y) - 22050) <= 1 and abs(probe(p).duration - 1.0) < 0.01
     info = probe(p)
     assert info.has_audio and info.width is None and info.height is None
@@ -93,3 +94,22 @@ def test_project_error_joins_messages():
     e = ProjectError(["a is bad", "b is bad"])
     assert str(e) == "a is bad\nb is bad" and e.errors == ["a is bad", "b is bad"]
     assert isinstance(e, PtaError)
+
+
+def test_install_tts_skips_venv_creation_when_python_exists(monkeypatch, tmp_path):
+    py = tmp_path / "bin" / "python"
+    py.parent.mkdir()
+    py.touch()
+    calls = []
+    monkeypatch.setattr(env.media, "run", lambda cmd: calls.append(cmd) or "")
+    assert env.install_tts(tmp_path) == py
+    assert len(calls) == 1 and calls[0][:3] == ["uv", "pip", "install"]
+
+
+def test_install_tts_creates_venv_when_missing(monkeypatch, tmp_path):
+    dest = tmp_path / "venv"
+    calls = []
+    monkeypatch.setattr(env.media, "run", lambda cmd: calls.append(cmd) or "")
+    env.install_tts(dest)
+    assert calls[0] == ["uv", "venv", "--python", "3.11", str(dest)]
+    assert calls[1][:3] == ["uv", "pip", "install"]

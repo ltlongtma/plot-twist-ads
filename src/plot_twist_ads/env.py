@@ -43,8 +43,9 @@ def tts_python() -> Path:
 def install_tts(dest: Path = DEFAULT_TTS_VENV) -> Path:
     """Create the isolated Chatterbox venv (Python 3.11) and return its interpreter."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    media.run(["uv", "venv", "--python", "3.11", str(dest)])
     py = _venv_python(dest)
+    if not py.is_file():
+        media.run(["uv", "venv", "--python", "3.11", str(dest)])
     media.run(["uv", "pip", "install", "--python", str(py), "chatterbox-tts==0.1.7", "setuptools<81"])
     return py
 
