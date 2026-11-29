@@ -3,7 +3,7 @@ from pathlib import Path
 import click
 import typer
 
-from . import doctor, env
+from . import doctor, env, source
 from .project import write_skeleton
 from .errors import PtaError
 
@@ -53,3 +53,24 @@ def doctor_cmd(
 def init_cmd(directory: Path = typer.Argument(..., metavar="DIR", help="Project directory to create or fill.")) -> None:
     """Write a commented project.yaml skeleton into DIR."""
     typer.echo(f"wrote {write_skeleton(directory)}")
+
+
+@app.command("search")
+def search_cmd(
+    need: str = typer.Argument(..., help="What the clip should show, e.g. 'detective asks who did it'."),
+    n: int = typer.Option(5, "-n", help="Number of candidates."),
+) -> None:
+    """Print a JSON array of source clip candidates (Creative Commons first)."""
+    typer.echo(source.candidates_json(source.search(need, n)))
+
+
+@app.command("fetch")
+def fetch_cmd(
+    ctx: typer.Context,
+    target: str = typer.Argument(..., metavar="URL|FILE", help="Video URL or local file."),
+    i_have_rights: bool = typer.Option(
+        False, "--i-have-rights", help="Confirm the user may use this clip (required unless Creative Commons)."
+    ),
+) -> None:
+    """Fetch the source clip into source/ and record it in project.yaml."""
+    typer.echo(f"fetched {source.fetch(ctx.obj['project'], target, i_have_rights)}")
