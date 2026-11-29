@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from conftest import make
+from conftest import make, write_metadata
 from typer.testing import CliRunner
 
 from plot_twist_ads.cli import app
@@ -74,7 +74,8 @@ def test_valid_loads(tmp_path, reg):
         ({"layout.hook": {"vi": "x"}}, "layout.hook missing 'en'"),
         (
             {"source.license": "standard", "source.rights_confirmed": False},
-            "source.rights_confirmed must be true for license 'standard'",
+            "source.rights_confirmed must be true for license 'standard'; ask the user to confirm their rights, "
+            "then run `plot-twist-ads fetch <url|file> --i-have-rights`",
         ),
         ({"twist": 12.0}, "twist 12.0 outside source.range [0.0, 10.0]"),
         ({"cues[0].at": [3.0, 1.0]}, "cues[0].at must have start before end"),
@@ -94,6 +95,36 @@ def test_errors(tmp_path, reg, changes, msg):
         load_project(make(tmp_path, changes), reg, check_source=False)
     assert msg in e.value.errors
     assert msg in str(e.value)
+
+
+def test_rights_error_points_at_fetch(tmp_path):
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": False, "source.origin": "https://y/v"})
+    with pytest.raises(
+        ProjectError,
+        match=r"ask the user to confirm their rights, then run `plot-twist-ads fetch https://y/v --i-have-rights`",
+    ):
+        load_project(root, check_source=False)
+
+
+def test_hand_set_rights_flag_is_refused(tmp_path):
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True})
+    write_metadata(root, license="standard", rights_confirmed=False)  # what fetch wrote
+    with pytest.raises(ProjectError, match="source.rights_confirmed was not set by fetch"):
+        load_project(root, check_source=False)
+
+
+def test_hand_upgraded_license_is_refused(tmp_path):
+    root = make(tmp_path, {"source.license": "creativeCommon", "source.rights_confirmed": False})
+    write_metadata(root, license="standard", rights_confirmed=False)
+    with pytest.raises(
+        ProjectError,
+        match=r"source.license 'creativeCommon' does not match source/metadata.json 'standard'; run fetch again",
+    ):
+        load_project(root, check_source=False)
+
+
+def test_rights_without_metadata_follow_yaml(tmp_path):  # projects with no fetch metadata keep working
+    load_project(make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True}), check_source=False)
 
 
 def test_brand_font_must_be_a_font_family_name(tmp_path, reg):

@@ -273,3 +273,8 @@ def test_cli_fetch_without_project_exits_2(tmp_path):
     clip.write_bytes(b"0")
     r = CliRunner().invoke(app, ["-p", str(tmp_path / "noproj"), "fetch", str(clip), "--i-have-rights"])
     assert r.exit_code == 2 and r.output.startswith("error:")
+
+
+def test_fetch_records_rights_in_metadata(proj):
+    fetch(proj, URL, i_have_rights=True, ydl_factory=fake(info=entry("v")))
+    assert json.loads((proj / "source/metadata.json").read_text())["rights_confirmed"] is True

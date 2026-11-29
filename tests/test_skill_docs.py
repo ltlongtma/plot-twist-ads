@@ -100,3 +100,7 @@ def test_skill_and_readme_dubbing_prerequisites_and_mix():
     assert "plot-twist-ads[stems]" in skill and "doctor --install-tts" in skill
     readme = (SKILL.parent / "README.md").read_text(encoding="utf-8")
     assert re.search(r"^plot-twist-ads -p my-promo render --mix work/mix\.wav", readme, re.MULTILINE)
+
+
+def test_skill_forbids_hand_editing_rights():
+    assert "Never edit `source.license` or `source.rights_confirmed` by hand" in _read("SKILL.md")

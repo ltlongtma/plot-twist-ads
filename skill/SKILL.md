@@ -96,7 +96,7 @@ Add `scenes`, contiguous from `twist` to `source.range[1]` (each has `until`). C
 plot-twist-ads -p my-promo build
 ```
 
-`build` runs every stale step (dub if possible, render), then writes `out/video.mp4`, `out/report.json` and `out/qa.jpg` (a contact sheet with one frame per cue midpoint `c<i>` and per scene midpoint `s<i>`). Validation errors print as `error: <message>` with the field path (for example `cues[12].at overlaps cues[13]`); fix the named field and rerun. Look at `out/qa.jpg` yourself: check subtitles, hook and scenes are in frame and readable.
+`build` runs every stale step (dub if possible, render), then writes `out/video.mp4`, `out/report.json` and `out/qa.jpg` (a contact sheet with one frame per cue midpoint `c<i>` and per scene midpoint `s<i>`). Validation errors print as `error: <message>` with the field path (for example `cues[12].at overlaps cues[13]`); fix the named field and rerun. Rights errors are the exception: ask the user, then re-run `fetch` with `--i-have-rights`. Look at `out/qa.jpg` yourself: check subtitles, hook and scenes are in frame and readable.
 
 You can also run the steps alone: `plot-twist-ads -p my-promo dub` (writes `work/mix.wav`, prints one line per cue) and `plot-twist-ads -p my-promo render --mix work/mix.wav`.
 
@@ -119,4 +119,5 @@ Give the user `out/video.mp4` and `out/report.json` summary (duration, remaining
 
 - Edit only `project.yaml` and `assets/`. Never edit `work/` or `out/`.
 - Never put clips, reels or cloned voices in a git repo. `source/`, `work/`, `out/` stay local.
+- Never edit `source.license` or `source.rights_confirmed` by hand; only `fetch` sets them.
 - Never claim success without reading `out/report.json` and looking at `out/qa.jpg`.

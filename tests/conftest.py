@@ -1,5 +1,6 @@
 """Shared pytest fixtures and helpers; later tasks extend this module."""
 
+import json
 import re
 import shutil
 import socket
@@ -35,6 +36,14 @@ def make(tmp_path: Path, changes: dict | None = None) -> Path:
     with (tmp_path / "project.yaml").open("w", encoding="utf-8") as f:
         y.dump(data, f)
     return tmp_path
+
+
+def write_metadata(root: Path, **kw) -> Path:
+    """Write root/source/metadata.json with `kw` as its keys (what `fetch` records)."""
+    path = root / "source" / "metadata.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(kw), encoding="utf-8")
+    return path
 
 
 def _ffmpeg(out: Path, *args: str) -> Path:

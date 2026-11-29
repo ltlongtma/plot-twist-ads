@@ -1,5 +1,6 @@
 """project.yaml schema, loading and cross-field validation."""
 
+import json
 import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -211,14 +212,31 @@ def _check_brand(p: Project) -> list[str]:
     return []
 
 
+def _check_rights(p: Project) -> list[str]:
+    """Rights must be confirmed through `fetch`, which records them in source/metadata.json."""
+    src = p.source
+    fix = f"ask the user to confirm their rights, then run `plot-twist-ads fetch {src.origin or '<url|file>'} --i-have-rights`"
+    needs_rights = src.license != "creativeCommon"
+    if needs_rights and not src.rights_confirmed:
+        return [f"source.rights_confirmed must be true for license '{src.license}'; {fix}"]
+    meta_path = p.root / "source" / "metadata.json"
+    if not meta_path.is_file():
+        return []
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if src.license != meta.get("license"):
+        return [f"source.license '{src.license}' does not match source/metadata.json '{meta.get('license')}'; run fetch again"]
+    if needs_rights and meta.get("rights_confirmed") is not True:
+        return [f"source.rights_confirmed was not set by fetch; {fix}"]
+    return []
+
+
 def validate(p: Project, registry: dict[str, TemplateSpec], check_source: bool = True) -> list[str]:
     """Cross-field rules; returns every error found."""
     errs: list[str] = []
     a, b = p.source.range
     if a >= b:
         errs.append(f"source.range [{a}, {b}] must have start before end")
-    if p.source.license != "creativeCommon" and not p.source.rights_confirmed:
-        errs.append(f"source.rights_confirmed must be true for license '{p.source.license}'")
+    errs += _check_rights(p)
     errs += _check_cues(p)
     errs += _check_scenes(p, registry)
     errs += _check_brand(p)

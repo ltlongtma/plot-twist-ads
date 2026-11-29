@@ -115,6 +115,7 @@ def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dl
     meta = {
         "origin": origin,
         "license": license_,
+        "rights_confirmed": i_have_rights,
         "uploader": uploader,
         "title": title,
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
