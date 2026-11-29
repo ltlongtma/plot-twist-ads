@@ -1,3 +1,6 @@
+import socket
+import threading
+
 import pytest
 from conftest import alpha_coverage, frame, mean_luma
 from jinja2 import Environment
@@ -65,6 +68,30 @@ def test_template_env_is_autoescaped_package_loader():
 def test_missing_font_fails(chrome, tmp_path):  # Review Focus 1
     with pytest.raises(RenderError, match="font 'NoSuchFont' did not load"):
         chrome.still('<p style="font-family:NoSuchFont">x</p>', tmp_path / "x.png", fonts=["NoSuchFont"])
+
+
+def test_stalled_font_request_fails_with_render_error(chrome, monkeypatch, tmp_path):
+    """A server that accepts but never answers must give RenderError, not a raw Playwright timeout."""
+    server = socket.create_server(("127.0.0.1", 0))
+    held = []
+
+    def accept_and_stall():
+        try:
+            while True:
+                held.append(server.accept()[0])
+        except OSError:  # server closed
+            pass
+
+    threading.Thread(target=accept_and_stall, daemon=True).start()
+    html = f'<link rel="stylesheet" href="http://127.0.0.1:{server.getsockname()[1]}/css"><p style="font-family:Montserrat">x</p>'
+    monkeypatch.setattr(chrome, "timeout", 1)
+    try:
+        with pytest.raises(RenderError, match="font 'Montserrat' did not load"):
+            chrome.still(html, tmp_path / "x.png")
+    finally:
+        server.close()
+        for conn in held:
+            conn.close()
 
 
 def test_film_frame_exact(chrome, tmp_path):

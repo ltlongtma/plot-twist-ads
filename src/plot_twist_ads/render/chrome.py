@@ -5,14 +5,15 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import Page, sync_playwright
 
 from ..errors import RenderError
 
 DEFAULT_FONTS = ("Montserrat",)
 
-_MISSING_FONTS = """async families => {
-  await document.fonts.ready;
+_MISSING_FONTS = """async ([families, ms]) => {
+  await Promise.race([document.fonts.ready, new Promise(done => setTimeout(done, ms))]);
   const loaded = new Set();
   for (const f of document.fonts) if (f.status === 'loaded') loaded.add(f.family.replace(/^["']|["']$/g, ''));
   return families.filter(f => !loaded.has(f));
@@ -22,7 +23,12 @@ _SEEK_ANIMATIONS = "t => window.__a.forEach(a => { a.currentTime = t; })"
 
 
 class Chrome:
-    """Context manager owning one browser; pages are opened per capture."""
+    """Context manager owning one browser; pages are opened per capture.
+
+    `timeout` (seconds) bounds how long a page may take to settle and its fonts to load."""
+
+    def __init__(self, timeout: float = 30.0) -> None:
+        self.timeout = timeout
 
     def __enter__(self) -> "Chrome":
         self._pw = sync_playwright().start()
@@ -41,10 +47,16 @@ class Chrome:
         """Load `html` at the given viewport, wait for fonts, and fail if any of `fonts` is not loaded."""
         page = self._browser.new_page(viewport={"width": width, "height": height})
         try:
-            page.set_content(html, wait_until="networkidle")
-            missing = page.evaluate(_MISSING_FONTS, list(fonts))
+            settled = True
+            try:
+                page.set_content(html, wait_until="networkidle", timeout=self.timeout * 1000)
+            except PlaywrightTimeout:
+                settled = False  # a stalled request (e.g. Google Fonts); the font check below says which family is missing
+            missing = page.evaluate(_MISSING_FONTS, [list(fonts), self.timeout * 1000])
             if missing:
                 raise RenderError(f"font '{missing[0]}' did not load")
+            if not settled:
+                raise RenderError(f"page did not finish loading within {self.timeout:g} s")
         except BaseException:
             page.close()
             raise
