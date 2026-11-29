@@ -3,7 +3,7 @@ from pathlib import Path
 import click
 import typer
 
-from . import doctor, env, source
+from . import analyze, doctor, env, source
 from .project import write_skeleton
 from .errors import PtaError
 
@@ -74,3 +74,9 @@ def fetch_cmd(
 ) -> None:
     """Fetch the source clip into source/ and record it in project.yaml."""
     typer.echo(f"fetched {source.fetch(ctx.obj['project'], target, i_have_rights)}")
+
+
+@app.command("analyze")
+def analyze_cmd(ctx: typer.Context) -> None:
+    """Transcribe the source range, detect the movie box and cuts, write work/analysis.json and work/contact.jpg."""
+    typer.echo(f"wrote {analyze.analyze(ctx.obj['project'])}")
