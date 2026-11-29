@@ -13,6 +13,7 @@ import numpy as np
 
 from .. import env, media, whisper
 from ..audio import pitch, trim, voiced_span
+from ..cache import cache_key
 from ..errors import DubError
 from ..project import Cue, Project, Voice
 from ..stems import Stems
@@ -121,7 +122,7 @@ def generate(
     jobs: dict[Path, dict] = {}
     for i, voice in _voiced_cues(project):
         window = plan.prompt_window(project.cues[i])
-        key = plan.take_key(voice.speaker, voice.say, window, language)
+        key = plan.take_key(voice.speaker, voice.say, window, language, cache_key(prompts[window]))
         wanted[i] = []
         for exaggeration, seed in plan.GRID:
             path = takes_dir / plan.take_name(key, exaggeration, seed)

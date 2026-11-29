@@ -137,12 +137,12 @@ def stems_from(tmp_path: Path, vocals: np.ndarray, rest: np.ndarray | None = Non
     return Stems(tmp_path / "stems" / "vocals.wav", tmp_path / "stems" / "rest.wav")
 
 
-def voice_tone(seconds: float) -> np.ndarray:
-    """Vibrato tone around 180 Hz that pyin tracks as a voice."""
+def voice_tone(seconds: float, hz: float = 180.0) -> np.ndarray:
+    """Vibrato tone around `hz` (default 180) that pyin tracks as a voice."""
     from plot_twist_ads.dub.plan import SR
 
     t = np.arange(int(seconds * SR)) / SR
-    return 0.4 * np.sin(2 * np.pi * (180 + 20 * np.sin(2 * np.pi * 3 * t)) * t)
+    return 0.4 * np.sin(2 * np.pi * (hz + 20 * np.sin(2 * np.pi * 3 * t)) * t)
 
 
 @pytest.fixture(scope="session")
