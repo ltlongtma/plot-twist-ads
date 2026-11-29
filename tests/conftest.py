@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -103,7 +104,7 @@ def stats(**kw):
     return TakeStats(**{**base, **kw})
 
 
-def load_dub(root: Path, changes: dict | None = None):
+def load_dub(root: Path, changes: dict | None = None, check_source: bool = False):
     """Load tests/fixtures/valid.yaml (with `changes`) as a Project with the title/end-card templates registered."""
     from plot_twist_ads.project import load_project
     from plot_twist_ads.templates import TemplateSpec
@@ -112,7 +113,7 @@ def load_dub(root: Path, changes: dict | None = None):
         "title": TemplateSpec("title", root, {"title": "str", "subtitle": "str"}, {"title"}),
         "end-card": TemplateSpec("end-card", root, {"name": "str"}, {"name"}),
     }
-    return load_project(make(root, changes), registry, check_source=False)
+    return load_project(make(root, changes), registry, check_source=check_source)
 
 
 @pytest.fixture
@@ -138,3 +139,65 @@ def voice_tone(seconds: float) -> np.ndarray:
 
     t = np.arange(int(seconds * SR)) / SR
     return 0.4 * np.sin(2 * np.pi * (180 + 20 * np.sin(2 * np.pi * 3 * t)) * t)
+
+
+@pytest.fixture(scope="session")
+def letterbox10_clip(clips) -> Path:
+    """10 s 1920x1080 clip: 1920x800 test pattern letterboxed with black bars, with a 220 Hz tone."""
+    return _ffmpeg(
+        clips / "letterbox10.mp4",
+        "-f", "lavfi", "-i", "testsrc2=s=1920x800:r=25:d=10",
+        "-f", "lavfi", "-i", "sine=f=220:d=10",
+        "-vf", "pad=1920:1080:0:140:black", "-shortest",
+    )  # fmt: skip
+
+
+@pytest.fixture
+def project_fixture(tmp_path, letterbox10_clip):
+    """The valid.yaml project on the letterboxed 10 s source: box [0,140,1920,800], twist 6, subtitles vi+en, all cues kept."""
+    (tmp_path / "source").mkdir()
+    shutil.copy(letterbox10_clip, tmp_path / "source" / "clip.mp4")
+    return load_dub(
+        tmp_path,
+        {"source.file": "source/clip.mp4", "layout.movie_box": [0, 140, 1920, 800], "cues[1].voice": "keep"},
+        check_source=True,
+    )
+
+
+@pytest.fixture(scope="session")
+def chrome():
+    from plot_twist_ads.render.chrome import Chrome
+
+    with Chrome() as c:
+        yield c
+
+
+@pytest.fixture(scope="session")
+def google_fonts():
+    """Skip tests that need Google Fonts when it is unreachable."""
+    try:
+        socket.create_connection(("fonts.googleapis.com", 443), 2).close()
+    except OSError:
+        pytest.skip("Google Fonts unreachable")
+
+
+def frame(path: Path, t: float) -> np.ndarray:
+    """The RGBA frame at `t` seconds as an (h, w, 4) uint8 array."""
+    from plot_twist_ads.media import probe
+
+    p = probe(path)
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{t:.3f}", "-i", str(path), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    return np.frombuffer(raw, dtype=np.uint8).reshape(p.height, p.width, 4)
+
+
+def mean_luma(img: np.ndarray) -> float:
+    return float((img[..., :3] @ np.array([0.299, 0.587, 0.114])).mean())
+
+
+def alpha_coverage(img: np.ndarray) -> float:
+    """Fraction of pixels that are not fully transparent."""
+    return float((img[..., 3] > 0).mean())

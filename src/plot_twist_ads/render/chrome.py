@@ -1,0 +1,104 @@
+"""Installed Google Chrome driven by Playwright: stills and frame-exact CSS animation capture."""
+
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Page, sync_playwright
+
+from ..errors import RenderError
+
+DEFAULT_FONTS = ("Montserrat",)
+
+_MISSING_FONTS = """async families => {
+  await document.fonts.ready;
+  const loaded = new Set();
+  for (const f of document.fonts) if (f.status === 'loaded') loaded.add(f.family.replace(/^["']|["']$/g, ''));
+  return families.filter(f => !loaded.has(f));
+}"""
+_PAUSE_ANIMATIONS = "() => { window.__a = document.getAnimations(); window.__a.forEach(a => a.pause()); }"
+_SEEK_ANIMATIONS = "t => window.__a.forEach(a => { a.currentTime = t; })"
+
+
+class Chrome:
+    """Context manager owning one browser; pages are opened per capture."""
+
+    def __enter__(self) -> "Chrome":
+        self._pw = sync_playwright().start()
+        try:
+            self._browser = self._pw.chromium.launch(channel="chrome")
+        except PlaywrightError as e:
+            self._pw.stop()
+            raise RenderError(f"could not start Google Chrome; run `plot-twist-ads doctor` ({e})") from e
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._browser.close()
+        self._pw.stop()
+
+    def open(self, html: str, width: int, height: int, fonts: Sequence[str] = DEFAULT_FONTS) -> Page:
+        """Load `html` at the given viewport, wait for fonts, and fail if any of `fonts` is not loaded."""
+        page = self._browser.new_page(viewport={"width": width, "height": height})
+        try:
+            page.set_content(html, wait_until="networkidle")
+            missing = page.evaluate(_MISSING_FONTS, list(fonts))
+            if missing:
+                raise RenderError(f"font '{missing[0]}' did not load")
+        except BaseException:
+            page.close()
+            raise
+        return page
+
+    def still(
+        self,
+        html: str,
+        out: Path,
+        width: int = 1080,
+        height: int = 1920,
+        transparent: bool = False,
+        fonts: Sequence[str] = DEFAULT_FONTS,
+    ) -> Path:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        page = self.open(html, width, height, fonts)
+        try:
+            page.screenshot(path=str(out), omit_background=transparent)
+        finally:
+            page.close()
+        return out
+
+    def film(
+        self,
+        html: str,
+        out: Path,
+        duration: float,
+        width: int = 1080,
+        height: int = 1920,
+        fps: int = 30,
+        fonts: Sequence[str] = DEFAULT_FONTS,
+    ) -> Path:
+        """Render every CSS animation frame by frame (paused, seeked to f/fps) into an h264 mp4."""
+        out.parent.mkdir(parents=True, exist_ok=True)
+        page = self.open(html, width, height, fonts)
+        enc = subprocess.Popen(
+            ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(fps), "-c:v", "mjpeg", "-i", "-",
+             "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", str(out)],
+            stdin=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )  # fmt: skip
+        try:
+            page.evaluate(_PAUSE_ANIMATIONS)
+            for f in range(round(duration * fps)):
+                page.evaluate(_SEEK_ANIMATIONS, f * 1000 / fps)
+                enc.stdin.write(page.screenshot(type="jpeg", quality=95))
+            enc.stdin.close()
+        except BrokenPipeError:
+            pass  # ffmpeg exited early; its stderr below says why
+        finally:
+            page.close()
+            if enc.poll() is None and not enc.stdin.closed:
+                enc.stdin.close()
+        err = enc.stderr.read().decode(errors="replace").strip()
+        if enc.wait() != 0:
+            raise RenderError(f"ffmpeg failed while encoding {out.name}:\n{err}")
+        return out
