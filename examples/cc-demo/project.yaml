@@ -1,0 +1,62 @@
+# Example project: a Sintel trailer promo with subtitles only (Vietnamese is not a Chatterbox language).
+# Source: Sintel trailer, (c) Blender Foundation | durian.blender.org, CC BY 3.0.
+version: 1
+
+product:
+  name: Sintel
+  url: durian.blender.org
+  pitch: An open movie by the Blender Foundation.
+  brand:
+    primary: "#ff5a36"
+    font: Montserrat
+
+source:
+  file: null                       # set by `fetch`
+  origin: null                     # set by `fetch`
+  license: creativeCommon
+  rights_confirmed: false          # `fetch --i-have-rights` sets this
+  range: [0, 10]
+
+layout:
+  format: "9:16"
+  movie_box: [0, 58, 854, 364]     # the trailer is letterboxed; explicit keeps CI free of whisper and detection
+  hook:
+    vi: Chuyện gì sẽ xảy ra tiếp theo?
+    en: What happens next?
+
+subtitles:
+  languages: [vi, en]
+
+dub:
+  language: vi                     # not supported by Chatterbox, so the original audio is kept
+  speakers:
+    a: {}
+
+twist: 6.0
+
+cues:
+  - at: [1.0, 3.5]
+    text:
+      vi: Một cô gái đi tìm người bạn đã mất.
+      en: A girl searches for a lost friend.
+    voice: keep
+  - at: [4.0, 5.8]
+    text:
+      vi: Hành trình ấy dài hơn cô nghĩ.
+      en: The journey is longer than she thought.
+    voice: keep
+
+scenes:
+  - until: 8.0
+    template: title
+    params:
+      kicker: Plot twist
+      title: This was an open movie
+      subtitle: Made with Blender
+  - until: 10.0
+    template: end-card
+    params:
+      name: Sintel
+      url: durian.blender.org
+      tagline: Watch the full film free.
+      credit: "Sintel © Blender Foundation · CC BY 3.0 · durian.blender.org"

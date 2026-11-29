@@ -1,0 +1,22 @@
+{% from "macros.html" import scene, anim, typed with context -%}
+{#- Prompt lines are typed, the others rise in; the whole sequence is squeezed to fit the scene. -#}
+{% set ns = namespace(total=0.0) -%}
+{% for l in lines %}{% if 'prompt' in l %}{% set ns.total = ns.total + [0.9, 0.035 * (l.prompt|length) + 0.2]|min + 0.15 %}{% else %}{% set ns.total = ns.total + 0.43 %}{% endif %}{% endfor -%}
+{% set k = [1.0, [dur * 0.8 - 0.3, 0.3]|max / ns.total]|min -%}
+{% set rows = namespace(t=0.3) -%}
+{% set inner %}<div class="stage"><div class="term"><div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="t">{{ title }}</span></div><div class="body">
+{%- for l in lines -%}
+{%- if 'prompt' in l -%}
+{%- set d = [0.9, 0.035 * (l.prompt|length) + 0.2]|min * k -%}
+<div class="ln"><span class="p" style="{{ anim('fade', rows.t, 0.1) }}">&gt; </span>{{ typed(l.prompt, rows.t, d) }}</div>
+{%- set rows.t = rows.t + d + 0.15 * k -%}
+{%- else -%}
+{%- set text = l.out if 'out' in l else l.ok if 'ok' in l else l.dim -%}
+{%- set cls = 'g' if 'ok' in l else 'm' if 'dim' in l else '' -%}
+<div class="ln {{ cls }}" style="{{ anim('rise', rows.t, 0.25 * k) }}">{% if 'ok' in l %}✓ {% endif %}{{ text or '\u00a0' }}</div>
+{%- set rows.t = rows.t + 0.43 * k -%}
+{%- endif -%}
+{%- endfor -%}
+</div></div></div>{% endset -%}
+{{ scene(inner, dur) }}
+<script type="application/json" id="params">{"fields": {"title": "str", "lines": "list"}, "required": ["title", "lines"]}</script>

@@ -1,0 +1,52 @@
+{#- Animation helpers shared by every template. Import with context: {% from "macros.html" import scene, anim with context %}.
+    Plain strings are escaped; pass Markup (`|safe`, `{% set x %}...{% endset %}`) to keep HTML. -#}
+{% macro anim(k, t, d=0.35, ease='cubic-bezier(.2,.8,.2,1)') -%}
+animation:{{ k }} {{ "%0.3f"|format(d) }}s {{ ease }} {{ "%0.3f"|format(t) }}s both;
+{%- endmacro %}
+
+{#- Typewriter reveal of one monospace line, with a caret while typing. -#}
+{% macro typed(s, t, d) -%}
+{% set s = s|e %}{% set n = s|striptags|length -%}
+<span class="tw" style="width:{{ n }}ch;animation:type {{ "%0.3f"|format(d) }}s steps({{ n }}) {{ "%0.3f"|format(t) }}s both">{{ s }}</span><span class="caret" style="animation:on {{ "%0.3f"|format(d + 0.15) }}s linear {{ "%0.3f"|format(t) }}s"></span>
+{%- endmacro %}
+
+{#- Number counting up from 0 (right-aligned, fixed width). -#}
+{% macro count(n, t, d=0.5) -%}
+<style>@keyframes c{{ n }} { to { --v: {{ n }} } }</style><span class="cnt" style="width:{{ n|string|length }}ch;animation:c{{ n }} {{ "%0.3f"|format(d) }}s ease-out {{ "%0.3f"|format(t) }}s both"></span>
+{%- endmacro %}
+
+{% macro mark(s, t, d=0.45) -%}
+<span class="mark" style="animation:sweep {{ "%0.3f"|format(d) }}s ease-out {{ "%0.3f"|format(t) }}s both">{{ s }}</span>
+{%- endmacro %}
+
+{#- Lines appearing one after another. In a line, [[text]] gets an underline sweep and COUNT<n> counts up, both timed to the line. -#}
+{% macro stagger(lines, t0, step, d=0.3) -%}
+{% set ns = namespace(t=t0) -%}
+{% for line in lines -%}
+<div class="ln" style="{{ anim('rise', ns.t, d) }}">
+{%- if line -%}
+{%- for kind, v in line|tokens -%}
+{%- if kind == 'count' %}{{ count(v, ns.t + 0.05, 0.45) }}{% elif kind == 'mark' %}{{ mark(v, ns.t + 0.2) }}{% else %}{{ v }}{% endif -%}
+{%- endfor -%}
+{%- else %}&nbsp;{% endif -%}
+</div>
+{%- set ns.t = ns.t + step %}
+{% endfor -%}
+{%- endmacro %}
+
+{#- Full HTML document: fonts, base.css and `css` (extra rules), `inner` as body, viewport height `h`. Needs `brand` in context.
+    `brand_font` makes `product.brand.font` the page font (Google Fonts, `--font`); otherwise the page is Montserrat. -#}
+{% macro page(inner, h=1920, css='', brand_font=False) -%}
+{% set font = brand.font if brand_font else 'Montserrat' -%}
+<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=JetBrains+Mono:wght@400;700{% if font != 'Montserrat' %}&family={{ font|replace(' ', '+') }}{% endif %}&display=swap" rel="stylesheet"><style>
+:root { --brand: {{ brand.primary }}; --font: '{{ font }}', Montserrat, sans-serif; }
+{% include "base.css" %}
+html,body{height:{{ h }}px}
+{{ css }}</style><body>{{ inner }}</body>
+{%- endmacro %}
+
+{#- Slow camera push-in over the whole scene plus a short blur-zoom entrance. -#}
+{% macro scene(inner, dur, enter=0.28) -%}
+{% set body %}<div class="cam" style="animation:push {{ "%0.3f"|format(dur) }}s linear 0s both"><div class="in" style="{{ anim('enter', 0, enter) }}">{{ inner }}</div></div>{% endset -%}
+{{ page(body, brand_font=True) }}
+{%- endmacro %}

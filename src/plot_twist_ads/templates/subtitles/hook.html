@@ -1,0 +1,8 @@
+{% from "macros.html" import page with context -%}
+{% set css %}
+body{background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.primary{font:700 54px/1.2 Montserrat;color:#fff}
+.secondary{font:500 34px/1.3 Montserrat;color:#bfc0c5;margin-top:14px}
+{% endset -%}
+{% set inner %}<div class="primary">{{ primary }}</div>{% if secondary %}<div class="secondary">{{ secondary }}</div>{% endif %}{% endset -%}
+{{ page(inner, 300, css) }}

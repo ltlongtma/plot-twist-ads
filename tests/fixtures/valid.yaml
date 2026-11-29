@@ -1,0 +1,35 @@
+version: 1
+product:
+  name: Acme
+  brand: {primary: "#ff5a36", font: Montserrat}
+source:
+  file: null
+  origin: null
+  license: creativeCommon  # keep-me
+  rights_confirmed: false
+  range: [0, 10]
+layout:
+  format: "9:16"
+  movie_box: auto
+  hook: {vi: Chuyện gì xảy ra?, en: What happens?}
+subtitles:
+  languages: [vi, en]
+dub:
+  language: en
+  speakers:
+    a: {}
+twist: 6.0
+cues:
+  - at: [1.0, 3.0]
+    text: {vi: Xin chào, en: Hello}
+    voice: keep
+  - at: [3.5, 5.0]
+    text: {vi: Tạm biệt, en: Goodbye}
+    voice: {speaker: a, say: Goodbye}
+scenes:
+  - until: 8.0
+    template: title
+    params: {title: Hi, subtitle: There}
+  - until: 10.0
+    template: end-card
+    params: {name: Acme}
