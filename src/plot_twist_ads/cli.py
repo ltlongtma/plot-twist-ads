@@ -4,6 +4,7 @@ import click
 import typer
 
 from . import doctor, env
+from .project import write_skeleton
 from .errors import PtaError
 
 
@@ -46,3 +47,9 @@ def doctor_cmd(
         failed |= not c.ok and c.name in doctor.REQUIRED
     if failed:
         raise typer.Exit(1)
+
+
+@app.command("init")
+def init_cmd(directory: Path = typer.Argument(..., metavar="DIR", help="Project directory to create or fill.")) -> None:
+    """Write a commented project.yaml skeleton into DIR."""
+    typer.echo(f"wrote {write_skeleton(directory)}")
