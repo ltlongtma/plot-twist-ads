@@ -127,6 +127,15 @@ def test_rights_without_metadata_follow_yaml(tmp_path):  # projects with no fetc
     load_project(make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True}), check_source=False)
 
 
+@pytest.mark.parametrize("raw", [b"{not json", b"\xff\xfe\x00", b"[]"])
+def test_corrupt_metadata_is_a_project_error(tmp_path, raw):
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True})
+    (root / "source").mkdir()
+    (root / "source" / "metadata.json").write_bytes(raw)
+    with pytest.raises(ProjectError, match=r"source/metadata.json is not valid JSON; run fetch again"):
+        load_project(root, check_source=False)
+
+
 def test_brand_font_must_be_a_font_family_name(tmp_path, reg):
     with pytest.raises(ProjectError, match=r"product\.brand\.font"):
         load_project(make(tmp_path, {"product.brand.font": "x;}</style>"}), reg, check_source=False)

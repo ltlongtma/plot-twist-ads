@@ -222,7 +222,12 @@ def _check_rights(p: Project) -> list[str]:
     meta_path = p.root / "source" / "metadata.json"
     if not meta_path.is_file():
         return []
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        meta = None
+    if not isinstance(meta, dict):
+        return ["source/metadata.json is not valid JSON; run fetch again"]
     if src.license != meta.get("license"):
         return [f"source.license '{src.license}' does not match source/metadata.json '{meta.get('license')}'; run fetch again"]
     if needs_rights and meta.get("rights_confirmed") is not True:
