@@ -119,10 +119,29 @@ def test_second_build_reuses_cache(project_fixture, chrome, google_fonts):
 
 
 def test_build_fails_fast_on_bad_scene_params(project_fixture, monkeypatch):
-    set_yaml(project_fixture.root, {"scenes[0].params": {"title": "x", "subtitle": ["not", "a", "string"]}})
+    set_yaml(project_fixture.root, {"cues[1].voice": {"speaker": "a", "say": "Goodbye"}, "scenes[0].template": "steps", "scenes[0].params": {"title": "x", "steps": []}})
     monkeypatch.setattr("plot_twist_ads.dub.mix.dub", lambda d: pytest.fail("dub ran before scene check"))
-    with pytest.raises(ProjectError):
+    with pytest.raises(ProjectError, match=r"scenes\[0\]\.params\.steps must not be empty"):
         build(project_fixture.root)
+
+
+def test_build_rerenders_after_video_overwritten_elsewhere(project_fixture, chrome, google_fonts, monkeypatch, tmp_path_factory):
+    calls = []
+    real = build_mod.composite.render
+    monkeypatch.setattr(build_mod.composite, "render", lambda d, m=None, c=None: calls.append(m) or real(d, m, c))
+    build(project_fixture.root, chrome=chrome)
+    build(project_fixture.root, chrome=chrome)
+    assert len(calls) == 1
+    wav = tmp_path_factory.mktemp("mix") / "other.wav"  # what `render --mix` does: overwrite out/video.mp4, leave the build key alone
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "sine=f=330:d=10", str(wav)], check=True)
+    real(project_fixture.root, wav, chrome)
+    build(project_fixture.root, chrome=chrome)
+    assert len(calls) == 2
+
+
+def test_build_with_missing_logo_does_not_break_cache(project_fixture, chrome, google_fonts):
+    set_yaml(project_fixture.root, {"product.brand.logo": "nope.png"})
+    build(project_fixture.root, chrome=chrome)
 
 
 def test_cli_build_prints_report_path(project_fixture, monkeypatch):

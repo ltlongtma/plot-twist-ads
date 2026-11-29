@@ -27,6 +27,12 @@ def _dub_step(project) -> tuple[dict, Path | None, dict]:
     return {"status": "done"}, mix_path, choices
 
 
+def _stamp(key: str, video: Path) -> str:
+    """The render key tied to the video it produced, so any other write to out/video.mp4 makes it stale."""
+    st = video.stat()
+    return f"{key}:{st.st_size}:{st.st_mtime_ns}"
+
+
 def build(dir: Path, *, chrome: Chrome | None = None) -> Path:
     """Build out/video.mp4, out/report.json and out/qa.jpg; print warnings; return the report path.
 
@@ -38,16 +44,16 @@ def build(dir: Path, *, chrome: Chrome | None = None) -> Path:
 
     work = project.root / "work"
     video = project.root / "out" / "video.mp4"
-    sources = [project.source.file, project.product.brand.logo, *(s.media for s in project.scenes)]
+    sources = [project.source.file, *(s.media for s in project.scenes)]
     key = cache.cache_key(
         project.root / "project.yaml",
         mix_path,
         sorted(p for p in DEFAULT_ROOT.rglob("*") if p.is_file()),
         [s for s in sources if s is not None],
     )
-    if not (video.is_file() and cache.is_fresh(work, "render", key)):
+    if not (video.is_file() and cache.is_fresh(work, "render", _stamp(key, video))):
         composite.render(project.root, mix_path, chrome)
-        cache.mark(work, "render", key)
+        cache.mark(work, "render", _stamp(key, video))
 
     report = build_report(project, video, dub_status, choices)
     qa_sheet(project, video, project.root / "out" / "qa.jpg")
