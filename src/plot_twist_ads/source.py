@@ -61,6 +61,7 @@ def search(need: str, n: int = 5, ydl_factory=yt_dlp.YoutubeDL) -> list[Candidat
 
 def fetch(dir: Path, target: str, i_have_rights: bool = False, ydl_factory=yt_dlp.YoutubeDL) -> Path:
     """Copy a local file or download a URL into `<dir>/source/` and record it in project.yaml."""
+    dir = dir.resolve()  # yt-dlp reports absolute download paths
     local = Path(target).expanduser()
     is_local = local.is_file()
     out_dir = dir / "source"

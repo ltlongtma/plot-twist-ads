@@ -143,3 +143,24 @@ def test_cli_fetch_rights_error_exits_2(proj, tmp_path):
     assert r.exit_code == 2 and "--i-have-rights" in r.output
     r = CliRunner().invoke(app, ["-p", str(proj), "fetch", str(f), "--i-have-rights"])
     assert r.exit_code == 0 and (proj / "source/clip.mp4").exists()
+
+
+def test_fetch_url_with_relative_project_dir(proj, monkeypatch):
+    """Real yt-dlp reports an absolute `filepath`, so a relative project dir must still work."""
+    monkeypatch.chdir(proj.parent)
+    rel = Path(proj.name)
+    base = fake(info=entry("v", CC))
+
+    class AbsYDL(base):
+        def extract_info(self, url, download=True):
+            result = super().extract_info(url, download)
+            if download:
+                result["requested_downloads"][0]["filepath"] = str((proj / "source/v.mp4").resolve())
+            return result
+
+        def __init__(self, opts):
+            super().__init__({**opts, "outtmpl": str(proj.resolve() / "source/%(id)s.%(ext)s")})
+
+    out = fetch(rel, "https://x/v", ydl_factory=AbsYDL)
+    assert out == proj.resolve() / "source/v.mp4"
+    assert yaml_load(proj)["source"]["file"] == "source/v.mp4"

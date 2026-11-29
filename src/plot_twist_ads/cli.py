@@ -27,7 +27,7 @@ def main(
     ctx: typer.Context,
     project: Path = typer.Option(Path.cwd, "--project", "-p", help="Project directory.", show_default="cwd"),
 ) -> None:
-    ctx.obj = {"project": project}
+    ctx.obj = {"project": project.resolve()}
 
 
 @app.command("doctor")
