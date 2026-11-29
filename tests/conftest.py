@@ -92,3 +92,11 @@ def speech_clip(clips) -> Path:
         "-f", "lavfi", "-i", "anoisesrc=a=0.01:d=6",
         "-filter_complex", "[1:a][2:a]amix=inputs=2:duration=longest[a]", "-map", "0:v", "-map", "[a]", "-t", "6",
     )  # fmt: skip
+
+
+def stats(**kw):
+    """TakeStats factory with neutral defaults (a perfect, 1 s take)."""
+    from plot_twist_ads.dub.plan import TakeStats
+
+    base = dict(path=Path("t.wav"), exaggeration=0.5, seed=1, heard="", match=1.0, median_st=10.0, iqr_st=1.0, duration=1.0)
+    return TakeStats(**{**base, **kw})
