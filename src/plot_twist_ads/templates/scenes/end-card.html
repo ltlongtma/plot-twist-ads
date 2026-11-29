@@ -1,0 +1,10 @@
+{% from "macros.html" import scene, anim, typed with context -%}
+{% set size = 104 if name|length <= 14 else 80 if name|length <= 24 else 64 -%}
+{% set inner %}<div class="stage" style="align-items:center;text-align:center">
+<div style="font:800 {{ size }}px/1.05 Montserrat;letter-spacing:-3px;{{ anim('up', 0.1, 0.4) }}">{{ name }}</div>
+{%- if url %}<div style="font:700 34px/1.4 'JetBrains Mono',monospace;color:var(--brand);margin-top:50px">{{ typed(url, 0.5, 0.6) }}</div>{% endif %}
+{%- if tagline %}<div style="font:600 36px/1.4 Montserrat;color:#c9cad0;margin-top:46px;{{ anim('fade', 1.0, 0.4) }}">{{ tagline }}</div>{% endif %}
+</div>
+{%- if credit %}<div style="position:absolute;left:60px;right:60px;bottom:140px;text-align:center;font:500 22px/1.4 Montserrat;color:#7d8089;{{ anim('fade', 0.3, 0.4) }}">{{ credit }}</div>{% endif %}{% endset -%}
+{{ scene(inner, dur) }}
+<script type="application/json" id="params">{"fields": {"name": "str", "url": "str", "tagline": "str", "credit": "str"}, "required": ["name"]}</script>

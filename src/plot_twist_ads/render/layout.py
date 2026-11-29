@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 WIDTH = 1080
+HEIGHT = 1920
 MOVIE_Y = 550
 HOOK_Y = 250
 SUBS_H = 260

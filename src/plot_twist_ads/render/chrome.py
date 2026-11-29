@@ -79,6 +79,23 @@ class Chrome:
             page.close()
         return out
 
+    def screenshot(self, url: str, out: Path, width: int = 1080, height: int = 1920, full_page: bool = False) -> Path:
+        """Load `url` (best-effort wait for network idle) and save a PNG; `full_page` captures the whole scroll height."""
+        out.parent.mkdir(parents=True, exist_ok=True)
+        page = self._browser.new_page(viewport={"width": width, "height": height})
+        try:
+            page.goto(url, wait_until="load", timeout=self.timeout * 1000)
+            try:
+                page.wait_for_load_state("networkidle", timeout=min(self.timeout, 5.0) * 1000)
+            except PlaywrightTimeout:
+                pass  # pages with polling or analytics never go idle; the loaded page is good enough
+            page.screenshot(path=str(out), full_page=full_page)
+        except PlaywrightError as e:
+            raise RenderError(f"could not capture {url}: {str(e).splitlines()[0]}") from e
+        finally:
+            page.close()
+        return out
+
     def film(
         self,
         html: str,

@@ -8,7 +8,7 @@ from plot_twist_ads.cli import app
 from plot_twist_ads.errors import ProjectError
 from plot_twist_ads.media import Probe
 from plot_twist_ads.project import load_project, save_source, write_skeleton
-from plot_twist_ads.templates import TemplateSpec, load_registry
+from plot_twist_ads.templates import load_registry
 
 
 def _template(scenes: Path, name: str, fields: str, required: str) -> None:
@@ -156,20 +156,12 @@ def test_skeleton_is_valid_yaml_but_unfetched(tmp_path):
 
 
 def test_skeleton_is_otherwise_valid(tmp_path):
-    """Every skeleton key validates; only the unfetched source and template params are checked here."""
+    """Against the shipped templates, the unfetched source is the only error."""
     write_skeleton(tmp_path)
-    reg = {
-        "title": TemplateSpec(
-            "title", Path("title.html"), {"kicker": "str", "title": "str", "subtitle": "str"}, {"title"}
-        ),
-        "end-card": TemplateSpec(
-            "end-card",
-            Path("end-card.html"),
-            {"name": "str", "url": "str", "tagline": "str", "credit": "str"},
-            {"name"},
-        ),
-    }
-    p = load_project(tmp_path, reg, check_source=False)
+    with pytest.raises(ProjectError) as e:
+        load_project(tmp_path)
+    assert e.value.errors == ["source.file not set; run fetch"]
+    p = load_project(tmp_path, check_source=False)
     assert p.cues[1].voice != "keep" and p.cues[1].voice.speaker in p.dub.speakers
 
 

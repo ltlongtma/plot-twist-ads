@@ -1,0 +1,9 @@
+{% from "macros.html" import scene, anim with context -%}
+{% set size = 96 if headline|length <= 24 else 72 -%}
+{% set inner %}<div class="stage" style="align-items:center;text-align:center">
+<div style="font:800 {{ size }}px/1.1 Montserrat;letter-spacing:-2px;{{ anim('up', 0, 0.45) }}">{{ headline }}</div>
+{%- if price %}<div style="font:800 180px/1 Montserrat;letter-spacing:-5px;color:var(--brand);margin-top:60px;{{ anim('pop', 0.4, 0.5) }}">{{ price }}</div>{% endif %}
+<div style="font:800 44px/1 Montserrat;padding:30px 64px;border-radius:70px;background:var(--brand);color:#111;margin-top:80px;animation:pop 0.45s cubic-bezier(.2,.8,.2,1) 0.9s both,glow 0.8s ease-in-out 1.4s both">{{ cta }}</div>
+</div>{% endset -%}
+{{ scene(inner, dur) }}
+<script type="application/json" id="params">{"fields": {"headline": "str", "price": "str", "cta": "str"}, "required": ["headline", "cta"]}</script>

@@ -5,6 +5,7 @@ import typer
 
 from . import analyze, doctor, env, source
 from .dub import mix
+from .render import composite
 from .project import write_skeleton
 from .errors import PtaError
 
@@ -91,3 +92,12 @@ def dub_cmd(ctx: typer.Context) -> None:
         flags = (f" OVERFLOW {c.overflow_s:.2f}s" if c.overflow_s > 0 else "") + (" MISHEARD" if c.misheard else "")
         typer.echo(f"cue {i}: start {c.start:.2f}s x{c.tempo:.2f} match {c.take.match:.2f}{flags} | {c.take.heard}")
     typer.echo(f"wrote {out}")
+
+
+@app.command("render")
+def render_cmd(
+    ctx: typer.Context,
+    mix_file: Path | None = typer.Option(None, "--mix", help="Audio to use instead of the source audio, e.g. work/mix.wav."),
+) -> None:
+    """Render out/video.mp4: movie band, hook, product scenes and subtitles."""
+    typer.echo(f"wrote {composite.render(ctx.obj['project'], mix_file)}")

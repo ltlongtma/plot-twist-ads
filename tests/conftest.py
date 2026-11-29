@@ -105,15 +105,10 @@ def stats(**kw):
 
 
 def load_dub(root: Path, changes: dict | None = None, check_source: bool = False):
-    """Load tests/fixtures/valid.yaml (with `changes`) as a Project with the title/end-card templates registered."""
+    """Load tests/fixtures/valid.yaml (with `changes`) as a Project against the real template registry."""
     from plot_twist_ads.project import load_project
-    from plot_twist_ads.templates import TemplateSpec
 
-    registry = {
-        "title": TemplateSpec("title", root, {"title": "str", "subtitle": "str"}, {"title"}),
-        "end-card": TemplateSpec("end-card", root, {"name": "str"}, {"name"}),
-    }
-    return load_project(make(root, changes), registry, check_source=check_source)
+    return load_project(make(root, changes), check_source=check_source)
 
 
 @pytest.fixture
@@ -201,3 +196,72 @@ def mean_luma(img: np.ndarray) -> float:
 def alpha_coverage(img: np.ndarray) -> float:
     """Fraction of pixels that are not fully transparent."""
     return float((img[..., 3] > 0).mean())
+
+
+def _luma(img: np.ndarray) -> np.ndarray:
+    return img[..., :3] @ np.array([0.299, 0.587, 0.114])
+
+
+def luma_std(img: np.ndarray) -> float:
+    return float(_luma(img).std())
+
+
+def band_std(img: np.ndarray, y: int, h: int) -> float:
+    """Luma standard deviation of the rows [y, y + h)."""
+    return float(_luma(img[y : y + h]).std())
+
+
+SAMPLE_PARAMS = {
+    "title": {"kicker": "Meet Acme", "title": "Notes that write themselves", "subtitle": "No typing. No tidying."},
+    "terminal": {
+        "title": "acme",
+        "lines": [{"prompt": "acme sync"}, {"out": "Reading 3 notes"}, {"ok": "Done in 2 s"}, {"dim": "next sync in 1 h"}],
+    },
+    "feature-grid": {
+        "title": "Why Acme",
+        "items": [{"icon": "⚡", "name": "Fast", "text": "Instant sync"}, {"icon": "🔒", "name": "Private", "text": "Local first"}, {"name": "Open", "text": "MIT"}],
+    },
+    "steps": {"title": "Get started", "steps": ["Install Acme", "Open a [[note]]", "Sync COUNT3 devices"]},
+    "offer": {"headline": "Launch week", "price": "$9", "cta": "Start free"},
+    "end-card": {"name": "Acme Notes", "url": "acme.example", "tagline": "Try it free.", "credit": "Clip: CC BY Example"},
+}
+
+
+@pytest.fixture
+def sample_params() -> dict:
+    return SAMPLE_PARAMS
+
+
+def _scene_project(root: Path, scenes: list[dict]):
+    """valid.yaml with `scenes` replaced (the last must end at 10) and no source file."""
+    return load_dub(root, {"scenes": scenes})
+
+
+def one_scene_project(root: Path, template: str, params: dict):
+    """Project whose first scene (6 -> 8 s) is `template`, followed by an end card to 10 s."""
+    return _scene_project(root, [{"until": 8.0, "template": template, "params": params}, {"until": 10.0, "template": "end-card", "params": {"name": "Acme"}}])
+
+
+def media_project(root: Path, media: Path, until: float = 8.0):
+    """Project whose first scene (6 -> `until`) is the media file copied into the project folder."""
+    shutil.copy(media, root / media.name)
+    scenes: list[dict] = [{"until": until, "media": media.name}]
+    if until < 10:
+        scenes.append({"until": 10.0, "template": "end-card", "params": {"name": "Acme"}})
+    return _scene_project(root, scenes)
+
+
+def screenshot_project(root: Path, url: str, scroll: bool):
+    return _scene_project(root, [{"until": 8.0, "screenshot": {"url": url, "scroll": scroll}}, {"until": 10.0, "template": "end-card", "params": {"name": "Acme"}}])
+
+
+@pytest.fixture(scope="session")
+def png(tmp_path_factory) -> Path:
+    """A 900x600 gradient picture (landscape, so it needs the blurred fill)."""
+    from PIL import Image
+
+    x = np.linspace(0, 255, 900, dtype=np.uint8)
+    img = np.stack([np.tile(x, (600, 1)), np.tile(x[::-1], (600, 1)), np.full((600, 900), 90, np.uint8)], axis=-1)
+    path = tmp_path_factory.mktemp("img") / "pic.png"
+    Image.fromarray(img).save(path)
+    return path

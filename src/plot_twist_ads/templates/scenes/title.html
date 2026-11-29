@@ -1,0 +1,10 @@
+{% from "macros.html" import scene, anim with context -%}
+{% set size = 116 if title|length <= 18 else 92 if title|length <= 32 else 72 -%}
+{% set inner %}<div class="stage" style="align-items:center;text-align:center">
+{%- if kicker %}<div class="kicker" style="{{ anim('down', 0, 0.45) }}">{{ kicker }}</div>{% endif %}
+<div style="font:800 {{ size }}px/1.05 Montserrat;letter-spacing:-3px;{{ anim('pop', 0.2, 0.45) }}">{{ title }}</div>
+<div style="width:160px;height:8px;border-radius:4px;background:var(--brand);margin:50px 0;transform-origin:left;animation:fade 0.4s linear 0.6s both"></div>
+{%- if subtitle %}<div style="font:600 42px/1.4 Montserrat;color:#c9cad0;{{ anim('up', 0.8, 0.4) }}">{{ subtitle }}</div>{% endif %}
+</div>{% endset -%}
+{{ scene(inner, dur, 0.18) }}
+<script type="application/json" id="params">{"fields": {"kicker": "str", "title": "str", "subtitle": "str"}, "required": ["title"]}</script>

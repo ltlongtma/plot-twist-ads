@@ -6,11 +6,9 @@ from PIL import Image
 
 from conftest import make
 from plot_twist_ads import analyze as analyze_mod
-from plot_twist_ads import project as project_mod
 from plot_twist_ads import whisper
 from plot_twist_ads.analyze import analyze, contact_sheet, detect_movie_box, scene_cuts
 from plot_twist_ads.cli import app
-from plot_twist_ads.templates import TemplateSpec
 
 
 def test_movie_box_letterbox(letterboxed_clip):
@@ -46,12 +44,6 @@ def project(tmp_path, red_then_blue_clip, monkeypatch):
     (tmp_path / "source").mkdir()
     shutil.copy(red_then_blue_clip, tmp_path / "source/s.mp4")
     make(tmp_path, {"source.file": "source/s.mp4", "source.range": [2, 10], "cues[0].at": [2.5, 3.5]})
-    # Scene templates arrive in a later task; the schema only needs their names and fields here.
-    registry = {
-        "title": TemplateSpec("title", tmp_path, {"title": "str", "subtitle": "str"}, {"title"}),
-        "end-card": TemplateSpec("end-card", tmp_path, {"name": "str", "url": "str"}, {"name"}),
-    }
-    monkeypatch.setattr(project_mod, "load_registry", lambda: registry)
     calls = []
 
     def fake(x, lang=None, model="small"):
