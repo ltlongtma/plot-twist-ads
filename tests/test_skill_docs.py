@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 from ruamel.yaml import YAML
 
-from plot_twist_ads import cli
+from plot_twist_ads import cli, env
 from plot_twist_ads.templates import load_registry
 
-SKILL = Path(__file__).parents[1] / "skill"
+ROOT = Path(__file__).parents[1]
+SKILL = ROOT / "skill"
 REGISTRY = load_registry()
 
 
@@ -104,3 +105,18 @@ def test_skill_and_readme_dubbing_prerequisites_and_mix():
 
 def test_skill_forbids_hand_editing_rights():
     assert "Never edit `source.license` or `source.rights_confirmed` by hand" in _read("SKILL.md")
+
+
+BARE = re.compile(r"""install\s+(['"]?)plot-twist-ads(\[stems\])?\1(?!\s*@)(?=[\s`'".,)]|$)""")
+
+
+def test_docs_install_from_github():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert env.INSTALL in readme and 'uv tool install "plot-twist-ads[stems] @ git+' in readme
+    assert 'uv tool install "plot-twist-ads[stems] @ git+' in _read("SKILL.md")
+
+
+def test_no_doc_installs_the_bare_pypi_name():
+    for path in [ROOT / "README.md", *SKILL.rglob("*.md"), *(ROOT / "examples").rglob("*.md")]:
+        assert not BARE.search(path.read_text(encoding="utf-8")), path
+    assert not BARE.search(env.STEMS_INSTALL)
