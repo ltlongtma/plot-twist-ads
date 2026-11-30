@@ -2,6 +2,7 @@
 
 import json
 import re
+import shlex
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -215,7 +216,8 @@ def _check_brand(p: Project) -> list[str]:
 def _check_rights(p: Project) -> list[str]:
     """Rights must be confirmed through `fetch`, which records them in source/metadata.json."""
     src = p.source
-    fix = f"ask the user to confirm their rights, then run `plot-twist-ads fetch {src.origin or '<url|file>'} --i-have-rights`"
+    target = shlex.quote(src.origin) if src.origin else "<url|file>"
+    fix = f"ask the user to confirm their rights, then run `plot-twist-ads fetch {target} --i-have-rights`"
     needs_rights = src.license != "creativeCommon"
     if needs_rights and not src.rights_confirmed:
         return [f"source.rights_confirmed must be true for license '{src.license}'; {fix}"]

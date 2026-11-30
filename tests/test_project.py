@@ -106,6 +106,14 @@ def test_rights_error_points_at_fetch(tmp_path):
         load_project(root, check_source=False)
 
 
+def test_rights_hint_shell_quotes_the_origin(tmp_path):
+    origin = "https://youtube.com/watch?v=X&list=RDX"
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": False, "source.origin": origin})
+    with pytest.raises(ProjectError) as e:
+        load_project(root, check_source=False)
+    assert f"plot-twist-ads fetch '{origin}' --i-have-rights" in str(e.value)
+
+
 def test_hand_set_rights_flag_is_refused(tmp_path):
     root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True})
     write_metadata(root, license="standard", rights_confirmed=False)  # what fetch wrote
