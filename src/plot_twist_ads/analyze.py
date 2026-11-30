@@ -16,6 +16,7 @@ from .project import load_project
 THUMB_W = 270
 LABEL_H = 20
 SHEET_STEP = 2.0
+ANALYSIS_VERSION = 2  # bump when analysis.json gains or changes fields, so cached analyses recompute
 
 
 def detect_movie_box(video: Path, times: list[float]) -> tuple[int, int, int, int]:
@@ -77,12 +78,12 @@ def _num(v: float) -> float | None:
 
 def analyze(dir: Path) -> Path:
     """Write work/analysis.json and work/contact.jpg for source.range; times are absolute source seconds."""
-    p = load_project(dir)
+    p = load_project(dir, scope="source")
     video = p.source.file
     a, b = p.source.range
     work = p.root / "work"
     result = work / "analysis.json"
-    key = cache_key(video, list(p.source.range))
+    key = cache_key(video, list(p.source.range), ANALYSIS_VERSION)
     if result.is_file() and is_fresh(work, "analyze", key):
         return result
 
@@ -98,6 +99,9 @@ def analyze(dir: Path) -> Path:
                 "start": round(a + s.start, 3),
                 "end": round(a + s.end, 3),
                 "text": s.text,
+                "words": [
+                    {"start": round(a + ws, 3), "end": round(a + we, 3), "text": wt.strip()} for ws, we, wt in s.words
+                ],
                 "median_st": _num(med),
                 "iqr_st": _num(iqr),
                 "rms": round(audio.active_rms(clip), 5),

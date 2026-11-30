@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from conftest import make
+from conftest import make, write_metadata
 from typer.testing import CliRunner
 
 from plot_twist_ads.cli import app
@@ -74,7 +74,8 @@ def test_valid_loads(tmp_path, reg):
         ({"layout.hook": {"vi": "x"}}, "layout.hook missing 'en'"),
         (
             {"source.license": "standard", "source.rights_confirmed": False},
-            "source.rights_confirmed must be true for license 'standard'",
+            "source.rights_confirmed must be true for license 'standard'; ask the user to confirm their rights, "
+            "then run `plot-twist-ads fetch <url|file> --i-have-rights`",
         ),
         ({"twist": 12.0}, "twist 12.0 outside source.range [0.0, 10.0]"),
         ({"cues[0].at": [3.0, 1.0]}, "cues[0].at must have start before end"),
@@ -94,6 +95,53 @@ def test_errors(tmp_path, reg, changes, msg):
         load_project(make(tmp_path, changes), reg, check_source=False)
     assert msg in e.value.errors
     assert msg in str(e.value)
+
+
+def test_rights_error_points_at_fetch(tmp_path):
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": False, "source.origin": "https://y/v"})
+    with pytest.raises(
+        ProjectError,
+        match=r"ask the user to confirm their rights, then run `plot-twist-ads fetch https://y/v --i-have-rights`",
+    ):
+        load_project(root, check_source=False)
+
+
+def test_rights_hint_shell_quotes_the_origin(tmp_path):
+    origin = "https://youtube.com/watch?v=X&list=RDX"
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": False, "source.origin": origin})
+    with pytest.raises(ProjectError) as e:
+        load_project(root, check_source=False)
+    assert f"plot-twist-ads fetch '{origin}' --i-have-rights" in str(e.value)
+
+
+def test_hand_set_rights_flag_is_refused(tmp_path):
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True})
+    write_metadata(root, license="standard", rights_confirmed=False)  # what fetch wrote
+    with pytest.raises(ProjectError, match="source.rights_confirmed was not set by fetch"):
+        load_project(root, check_source=False)
+
+
+def test_hand_upgraded_license_is_refused(tmp_path):
+    root = make(tmp_path, {"source.license": "creativeCommon", "source.rights_confirmed": False})
+    write_metadata(root, license="standard", rights_confirmed=False)
+    with pytest.raises(
+        ProjectError,
+        match=r"source.license 'creativeCommon' does not match source/metadata.json 'standard'; run fetch again",
+    ):
+        load_project(root, check_source=False)
+
+
+def test_rights_without_metadata_follow_yaml(tmp_path):  # projects with no fetch metadata keep working
+    load_project(make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True}), check_source=False)
+
+
+@pytest.mark.parametrize("raw", [b"{not json", b"\xff\xfe\x00", b"[]"])
+def test_corrupt_metadata_is_a_project_error(tmp_path, raw):
+    root = make(tmp_path, {"source.license": "standard", "source.rights_confirmed": True})
+    (root / "source").mkdir()
+    (root / "source" / "metadata.json").write_bytes(raw)
+    with pytest.raises(ProjectError, match=r"source/metadata.json is not valid JSON; run fetch again"):
+        load_project(root, check_source=False)
 
 
 def test_brand_font_must_be_a_font_family_name(tmp_path, reg):
@@ -207,3 +255,18 @@ def test_init_cli_creates_dir_and_refuses_overwrite(tmp_path):
     assert ok.exit_code == 0 and (target / "project.yaml").is_file()
     again = runner.invoke(app, ["init", str(target)])
     assert again.exit_code == 2 and "already exists" in again.output
+
+
+def test_source_scope_ignores_script_errors(tmp_path):
+    root = make(tmp_path, {"source.range": [12.0, 20.0]})  # cues, twist, scenes now outside the range
+    with pytest.raises(ProjectError):
+        load_project(root, check_source=False)
+    p = load_project(root, check_source=False, scope="source")
+    assert p.source.range == (12.0, 20.0)
+
+
+def test_source_scope_still_checks_range_and_rights(tmp_path):
+    root = make(tmp_path, {"source.range": [5.0, 5.0], "source.license": "standard", "source.rights_confirmed": False})
+    with pytest.raises(ProjectError) as e:
+        load_project(root, check_source=False, scope="source")
+    assert "must have start before end" in str(e.value) and "rights_confirmed" in str(e.value)

@@ -1,5 +1,6 @@
 """Shared pytest fixtures and helpers; later tasks extend this module."""
 
+import json
 import re
 import shutil
 import socket
@@ -35,6 +36,14 @@ def make(tmp_path: Path, changes: dict | None = None) -> Path:
     with (tmp_path / "project.yaml").open("w", encoding="utf-8") as f:
         y.dump(data, f)
     return tmp_path
+
+
+def write_metadata(root: Path, **kw) -> Path:
+    """Write root/source/metadata.json with `kw` as its keys (what `fetch` records)."""
+    path = root / "source" / "metadata.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(kw), encoding="utf-8")
+    return path
 
 
 def _ffmpeg(out: Path, *args: str) -> Path:
@@ -128,12 +137,12 @@ def stems_from(tmp_path: Path, vocals: np.ndarray, rest: np.ndarray | None = Non
     return Stems(tmp_path / "stems" / "vocals.wav", tmp_path / "stems" / "rest.wav")
 
 
-def voice_tone(seconds: float) -> np.ndarray:
-    """Vibrato tone around 180 Hz that pyin tracks as a voice."""
+def voice_tone(seconds: float, hz: float = 180.0) -> np.ndarray:
+    """Vibrato tone around `hz` (default 180) that pyin tracks as a voice."""
     from plot_twist_ads.dub.plan import SR
 
     t = np.arange(int(seconds * SR)) / SR
-    return 0.4 * np.sin(2 * np.pi * (180 + 20 * np.sin(2 * np.pi * 3 * t)) * t)
+    return 0.4 * np.sin(2 * np.pi * (hz + 20 * np.sin(2 * np.pi * 3 * t)) * t)
 
 
 @pytest.fixture(scope="session")

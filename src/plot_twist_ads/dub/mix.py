@@ -14,7 +14,7 @@ from ..errors import DubError
 from ..project import Project, load_project
 from ..stems import Stems, separate
 from .gen import generate
-from .plan import DUB_LANGUAGES, SR, Choice, Ref, TakeStats, cue_start, pick
+from .plan import DUB_LANGUAGES, SR, Choice, Ref, TakeStats, cue_start, pick, prompt_window
 
 RAMP_S = 0.03  # duck ramps and the fade-out of a truncated take
 TAIL_S = 0.04  # a take should end this long before its window does
@@ -62,10 +62,13 @@ def place(
         a, b = project.cues[i].at
         window = vocals[max(round((a - origin) * SR), 0) : max(round((b - origin) * SR), 0)]
         span = voiced_span(window, thr=ONSET_THR)
-        median, iqr = pitch(window) if span else (math.nan, math.nan)
-        ref = Ref(median, iqr, span[1] - span[0] if span else 0.0)
+        pa, pb = prompt_window(project.cues[i])
+        prompt = vocals[max(round((pa - origin) * SR), 0) : max(round((pb - origin) * SR), 0)]
+        median, iqr = pitch(trim(prompt)) if voiced_span(prompt, thr=ONSET_THR) else (math.nan, math.nan)
         start = cue_start((a, b), span[0] if span else None, a < project.twist)
-        choice = pick(takes[i], ref, start, b - TAIL_S)
+        end = b - TAIL_S
+        ref = Ref(median, iqr, span[1] - span[0] if span else end - start)
+        choice = pick(takes[i], ref, start, end)
         x = trim(media.load_wav(choice.take.path, SR))
         if choice.tempo > 1:
             x = _atempo(x, choice.tempo)

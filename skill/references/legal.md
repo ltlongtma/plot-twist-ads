@@ -5,7 +5,7 @@ This is a checklist for the agent, not legal advice. State the points that apply
 ## Source clip
 
 - **Creative Commons.** `source.license: creativeCommon` needs no flag on `fetch`. CC-BY (and variants that require attribution) needs credit: put it in the `end-card` `credit` param, e.g. `credit: 'Clip: "<Title>" by <Author>, CC BY 3.0'`. Take title, author and license from `source/metadata.json` (or the clip page). Check the license for extra terms (NonCommercial, NoDerivatives): a promo for a product is commercial use, and re-editing is a derivative.
-- **Everything else** (`standard`, which is also what an unknown license becomes, and `user-owned`). The rights to a non-CC clip are the user's responsibility. Ask the user to confirm they may use it for this video. Never run `fetch --i-have-rights` before the user says yes. `project.yaml` must have `source.rights_confirmed: true`, which `fetch --i-have-rights` sets.
+- **Everything else** (`standard`, which is also what an unknown license becomes, and `user-owned`). The rights to a non-CC clip are the user's responsibility. Ask the user to confirm they may use it for this video. Never run `fetch --i-have-rights` before the user says yes. `project.yaml` must have `source.rights_confirmed: true`, which `fetch --i-have-rights` sets; editing it (or `source.license`) by hand is refused.
 - Never commit film clips, reels or outputs to a repo. `source/`, `work/` and `out/` stay local.
 
 ## Cloned voices

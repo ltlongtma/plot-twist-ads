@@ -30,8 +30,9 @@ def prompt_window(cue: Cue) -> tuple[float, float]:
     return tuple(cue.voice.prompt or cue.at)
 
 
-def take_key(speaker: str, say: str, window: tuple[float, float], language: str) -> str:
-    raw = f"{speaker}|{say}|{window[0]:.3f}-{window[1]:.3f}|{language}"
+def take_key(speaker: str, say: str, window: tuple[float, float], language: str, prompt_id: str) -> str:
+    """Names a take by everything that shapes it; `prompt_id` is the hash of the prompt audio the voice is cloned from."""
+    raw = f"{speaker}|{say}|{window[0]:.3f}-{window[1]:.3f}|{language}|{prompt_id}|cfg{CFG_WEIGHT}"
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:10]
 
 

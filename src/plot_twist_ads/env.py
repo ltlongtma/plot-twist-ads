@@ -14,7 +14,10 @@ T = TypeVar("T")
 CACHE_DIR = Path.home() / ".cache" / "plot-twist-ads"
 DEFAULT_TTS_VENV = CACHE_DIR / "tts-venv"
 MODELS_DIR = CACHE_DIR / "models"
-STEMS_INSTALL = "uv tool install 'plot-twist-ads[stems]' (or pip install 'plot-twist-ads[stems]' in a venv)"
+REPO_URL = "https://github.com/ltlongtma/plot-twist-ads"
+INSTALL = f'uv tool install "git+{REPO_URL}"'
+_STEMS_SPEC = f'"plot-twist-ads[stems] @ git+{REPO_URL}"'
+STEMS_INSTALL = f"uv tool install {_STEMS_SPEC} (or pip install {_STEMS_SPEC} in a venv)"
 
 
 def device() -> str:

@@ -5,12 +5,12 @@ Turn a source clip plus a `project.yaml` into a 9:16 "plot twist" promo MP4. The
 ## Install
 
 ```sh
-uv tool install plot-twist-ads
+uv tool install "git+https://github.com/ltlongtma/plot-twist-ads"
 uv run playwright install chrome      # only if Google Chrome is not already installed
 plot-twist-ads doctor --install-tts   # checks dependencies and creates the isolated voice-cloning venv
 ```
 
-Requires ffmpeg 6 or newer. Vocal separation is an optional extra: `uv tool install "plot-twist-ads[stems]"`.
+The package is not on PyPI yet, so install it from the GitHub repo. Requires ffmpeg 6 or newer. Vocal separation is an optional extra: `uv tool install "plot-twist-ads[stems] @ git+https://github.com/ltlongtma/plot-twist-ads"`.
 
 ## Quick start
 

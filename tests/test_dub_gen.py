@@ -23,6 +23,18 @@ def voiced_stems(tmp_path):
     return stems_from(tmp_path, x)
 
 
+def test_new_source_audio_regenerates_takes(dub_project, voiced_stems, fake, tmp_path):
+    work = tmp_path / "work"
+    g1 = generate(dub_project, voiced_stems, work, python=Path(sys.executable), script=fake)
+    x = np.zeros(10 * SR)
+    x[int(3.5 * SR) : int(5.0 * SR)] = voice_tone(1.5, hz=260.0)
+    other = stems_from(tmp_path / "other", x)
+    g2 = generate(dub_project, other, work, python=Path(sys.executable), script=fake)
+    for i in g1:
+        assert {t.path.name for t in g1[i]}.isdisjoint({t.path.name for t in g2[i]})
+        assert all(t.path.exists() for t in g2[i])
+
+
 @pytest.fixture
 def silent_stems(tmp_path):
     return stems_from(tmp_path, np.zeros(10 * SR))

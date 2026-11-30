@@ -1,6 +1,8 @@
 """project.yaml schema, loading and cross-field validation."""
 
+import json
 import re
+import shlex
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -211,14 +213,44 @@ def _check_brand(p: Project) -> list[str]:
     return []
 
 
-def validate(p: Project, registry: dict[str, TemplateSpec], check_source: bool = True) -> list[str]:
-    """Cross-field rules; returns every error found."""
+def _check_rights(p: Project) -> list[str]:
+    """Rights must be confirmed through `fetch`, which records them in source/metadata.json."""
+    src = p.source
+    target = shlex.quote(src.origin) if src.origin else "<url|file>"
+    fix = f"ask the user to confirm their rights, then run `plot-twist-ads fetch {target} --i-have-rights`"
+    needs_rights = src.license != "creativeCommon"
+    if needs_rights and not src.rights_confirmed:
+        return [f"source.rights_confirmed must be true for license '{src.license}'; {fix}"]
+    meta_path = p.root / "source" / "metadata.json"
+    if not meta_path.is_file():
+        return []
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        meta = None
+    if not isinstance(meta, dict):
+        return ["source/metadata.json is not valid JSON; run fetch again"]
+    if src.license != meta.get("license"):
+        return [f"source.license '{src.license}' does not match source/metadata.json '{meta.get('license')}'; run fetch again"]
+    if needs_rights and meta.get("rights_confirmed") is not True:
+        return [f"source.rights_confirmed was not set by fetch; {fix}"]
+    return []
+
+
+def validate(
+    p: Project,
+    registry: dict[str, TemplateSpec],
+    check_source: bool = True,
+    scope: Literal["full", "source"] = "full",
+) -> list[str]:
+    """Cross-field rules; returns every error found. Scope "source" checks only the source (range, rights, file)."""
     errs: list[str] = []
     a, b = p.source.range
     if a >= b:
         errs.append(f"source.range [{a}, {b}] must have start before end")
-    if p.source.license != "creativeCommon" and not p.source.rights_confirmed:
-        errs.append(f"source.rights_confirmed must be true for license '{p.source.license}'")
+    errs += _check_rights(p)
+    if scope == "source":
+        return errs + (_check_source(p) if check_source else [])
     errs += _check_cues(p)
     errs += _check_scenes(p, registry)
     errs += _check_brand(p)
@@ -251,18 +283,21 @@ def _yaml() -> YAML:
     return y
 
 
-def _read(dir: Path) -> Any:
+def _read(dir: Path, y: YAML | None = None) -> Any:
     path = dir / PROJECT_FILE
     if not path.is_file():
         raise ProjectError([f"{path} not found; run `plot-twist-ads init {dir}`"])
     try:
-        return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+        return (y or YAML(typ="safe")).load(path.read_text(encoding="utf-8"))
     except YAMLError as e:
         raise ProjectError([f"{PROJECT_FILE} is not valid YAML: {e}"]) from e
 
 
 def load_project(
-    dir: Path, registry: dict[str, TemplateSpec] | None = None, check_source: bool = True
+    dir: Path,
+    registry: dict[str, TemplateSpec] | None = None,
+    check_source: bool = True,
+    scope: Literal["full", "source"] = "full",
 ) -> Project:
     """Load `<dir>/project.yaml`; raise one ProjectError listing every problem."""
     data = _read(dir)
@@ -272,18 +307,31 @@ def load_project(
         project = Project.model_validate({**data, "root": dir})
     except ValidationError as e:
         raise ProjectError(_format(e)) from e
-    errs = validate(project, load_registry() if registry is None else registry, check_source)
+    errs = validate(project, load_registry() if registry is None else registry, check_source, scope)
     if errs:
         raise ProjectError(errs)
     _resolve(project)
     return project
 
 
+def _check_source_section(data: Any) -> None:
+    if not isinstance(data, dict):
+        raise ProjectError([f"{PROJECT_FILE} must be a mapping at the top level"])
+    if not isinstance(data.get("source"), dict):
+        raise ProjectError([f"{PROJECT_FILE} has no `source:` mapping"])
+
+
+def require_source_section(dir: Path) -> None:
+    """Raise ProjectError unless `<dir>/project.yaml` exists and has a `source:` mapping."""
+    _check_source_section(_read(dir))
+
+
 def save_source(dir: Path, **fields: Any) -> None:
     """Update keys under `source:` in place, keeping the file's comments."""
     path = dir / PROJECT_FILE
     y = _yaml()
-    data = y.load(path.read_text(encoding="utf-8"))
+    data = _read(dir, y)
+    _check_source_section(data)
     for key, value in fields.items():
         data["source"][key] = str(value) if isinstance(value, Path) else value
     with path.open("w", encoding="utf-8") as f:

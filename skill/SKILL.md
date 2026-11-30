@@ -17,7 +17,7 @@ References (read when you reach that step):
 
 ## Before you start
 
-Run `plot-twist-ads doctor`. It checks ffmpeg, Chrome, the compute device (MPS/CUDA/CPU), vocal separation and the voice-cloning venv. Required checks must pass. Dubbing needs two optional installs: the `[stems]` extra for vocal separation (`uv tool install 'plot-twist-ads[stems]'`, or `pip install 'plot-twist-ads[stems]'` inside a venv) and the voice-cloning venv (`plot-twist-ads doctor --install-tts`, run once; it downloads model weights, so tell the user first). If either doctor check fails and the user wants dubbing, install it. Without them a dubbed build stops with an `error:` line. Dubbing languages: `ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh`. For any other language (for example Vietnamese) set `dub.language` to it anyway: the build gives subtitles only, keeps the original audio, and writes `dub.status: skipped` into the report, and neither install is needed.
+Run `plot-twist-ads doctor`. It checks ffmpeg, Chrome, the compute device (MPS/CUDA/CPU), vocal separation and the voice-cloning venv. Required checks must pass. Dubbing needs two optional installs: the `[stems]` extra for vocal separation (`uv tool install "plot-twist-ads[stems] @ git+https://github.com/ltlongtma/plot-twist-ads"`, or `pip install "plot-twist-ads[stems] @ git+https://github.com/ltlongtma/plot-twist-ads"` inside a venv; the package is not on PyPI) and the voice-cloning venv (`plot-twist-ads doctor --install-tts`, run once; it downloads model weights, so tell the user first). If either doctor check fails and the user wants dubbing, install it. Without them a dubbed build stops with an `error:` line. Dubbing languages: `ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh`. For any other language (for example Vietnamese) set `dub.language` to it anyway: the build gives subtitles only, keeps the original audio, and writes `dub.status: skipped` into the report, and neither install is needed.
 
 ## Workflow
 
@@ -63,9 +63,9 @@ plot-twist-ads -p my-promo fetch <URL|FILE> --i-have-rights
 plot-twist-ads -p my-promo analyze
 ```
 
-Set `source.range` first (seconds of the clip to use; the analysis covers only this range). Outputs:
+Set `source.range` first (seconds of the clip to use; the analysis covers only this range). `analyze` checks only `source` (file, range, rights): the placeholder cues, `twist` and `scenes` from `init` may sit outside the new range until you write them in steps 4–5. `dub`, `render` and `build` check everything. Outputs:
 
-- `work/analysis.json`: `movie_box`, scene `cuts`, and word-timed `segments` with `start`, `end`, `text`, `median_st` (median pitch, semitones relative to 100 Hz), `iqr_st`, `rms`. All times are absolute source seconds.
+- `work/analysis.json`: `movie_box`, scene `cuts`, and `segments` with `start`, `end`, `text`, `words` (each `{start, end, text}`), `median_st` (median pitch, semitones relative to 100 Hz), `iqr_st`, `rms`. All times are absolute source seconds.
 - `work/contact.jpg`: a labelled contact sheet. Look at it.
 
 Decide:
@@ -75,7 +75,7 @@ Decide:
 - **Speakers**: group segments by `median_st` (a gap of several semitones usually means a different voice) and confirm in the contact-sheet frames. Declare each in `dub.speakers` (for example `a: {}`, `b: {}`).
 - **Letterbox**: leave `layout.movie_box: auto`. If the box in `analysis.json` looks wrong against the contact sheet, set `[x, y, w, h]` in source pixels.
 
-`analyze` never changes `source.range`. When you edit `source.range`, set `scenes[-1].until` to the new `source.range[1]` too (validation refuses otherwise), then run `analyze` again.
+`analyze` never changes `source.range`. Before `build`, `scenes[-1].until` must equal `source.range[1]`.
 
 ### 4. Script
 
@@ -96,7 +96,7 @@ Add `scenes`, contiguous from `twist` to `source.range[1]` (each has `until`). C
 plot-twist-ads -p my-promo build
 ```
 
-`build` runs every stale step (dub if possible, render), then writes `out/video.mp4`, `out/report.json` and `out/qa.jpg` (a contact sheet with one frame per cue midpoint `c<i>` and per scene midpoint `s<i>`). Validation errors print as `error: <message>` with the field path (for example `cues[12].at overlaps cues[13]`); fix the named field and rerun. Look at `out/qa.jpg` yourself: check subtitles, hook and scenes are in frame and readable.
+`build` runs every stale step (dub if possible, render), then writes `out/video.mp4`, `out/report.json` and `out/qa.jpg` (a contact sheet with one frame per cue midpoint `c<i>` and per scene midpoint `s<i>`). Validation errors print as `error: <message>` with the field path (for example `cues[12].at overlaps cues[13]`); fix the named field and rerun. Rights errors are the exception: ask the user, then re-run `fetch` with `--i-have-rights`. Look at `out/qa.jpg` yourself: check subtitles, hook and scenes are in frame and readable.
 
 You can also run the steps alone: `plot-twist-ads -p my-promo dub` (writes `work/mix.wav`, prints one line per cue) and `plot-twist-ads -p my-promo render --mix work/mix.wav`.
 
@@ -119,4 +119,5 @@ Give the user `out/video.mp4` and `out/report.json` summary (duration, remaining
 
 - Edit only `project.yaml` and `assets/`. Never edit `work/` or `out/`.
 - Never put clips, reels or cloned voices in a git repo. `source/`, `work/`, `out/` stay local.
+- Never edit `source.license` or `source.rights_confirmed` by hand; only `fetch` sets them.
 - Never claim success without reading `out/report.json` and looking at `out/qa.jpg`.

@@ -32,8 +32,12 @@ def test_cue_start():
 
 
 def test_take_key_stable_and_language_sensitive():
-    assert take_key("a", "hi", (1.0, 2.0), "en") == take_key("a", "hi", (1.0, 2.0), "en") != take_key("a", "hi", (1.0, 2.0), "de")
-    assert len(take_key("a", "hi", (1.0, 2.0), "en")) == 10
+    assert take_key("a", "hi", (1.0, 2.0), "en", "p") == take_key("a", "hi", (1.0, 2.0), "en", "p") != take_key("a", "hi", (1.0, 2.0), "de", "p")
+    assert len(take_key("a", "hi", (1.0, 2.0), "en", "p")) == 10
+
+
+def test_take_key_depends_on_prompt_audio():
+    assert take_key("a", "Hi", (1.0, 2.0), "en", "p1") != take_key("a", "Hi", (1.0, 2.0), "en", "p2")
 
 
 def test_take_name():

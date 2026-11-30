@@ -22,7 +22,7 @@ def test_missing_tts_interpreter_is_a_failing_check(monkeypatch, tmp_path):
 def test_stems_hint_matches_the_dub_error(monkeypatch):
     monkeypatch.setitem(sys.modules, "audio_separator", None)
     c = doctor._stems()
-    assert not c.ok and env.STEMS_INSTALL in c.hint and "plot-twist-ads[stems]" in c.hint
+    assert not c.ok and env.STEMS_INSTALL in c.hint and "plot-twist-ads[stems] @ git+" in c.hint
 
 
 def _checks(**ok):
