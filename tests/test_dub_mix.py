@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from conftest import load_dub, stats, stems_from, voice_tone
 
+from plot_twist_ads.audio import pitch, trim
 from plot_twist_ads.dub import mix
 from plot_twist_ads.dub.mix import Placed, dub, place, render_mix
 from plot_twist_ads.dub.plan import SR
@@ -45,6 +46,11 @@ def lufs(path: Path) -> float:
 def placed(start=1.04, end=2.0, next_start=None, wav=None, gain_ref=0.1, at=None, index=1) -> Placed:
     wav = np.zeros(SR // 2, dtype=np.float32) if wav is None else wav
     return Placed(index, start, end, next_start, wav, gain_ref, at or (start - 0.04, end))
+
+
+def take_file(tmp_path, name, seconds, median_st=nan):
+    p = write_wav(tmp_path / "takes" / f"{name}.wav", tone(200, seconds).astype(np.float32), SR)
+    return stats(path=p, duration=seconds, median_st=median_st, iqr_st=0.0 if not isnan(median_st) else nan, match=1.0)
 
 
 @pytest.fixture
@@ -147,6 +153,25 @@ def test_place_silent_window_falls_back(tmp_path, long_takes):
     assert ps[0].next_start == 3.5 and ps[1].next_start is None  # the next cue's window start
     assert ps[0].gain_ref == 0.08 and ps[0].start == pytest.approx(1.04)  # fallback level; starts just inside the window
     assert isnan(choices[0].pitch_delta_st)
+
+
+def test_place_measures_pitch_on_the_prompt(tmp_path):
+    project = load_dub(tmp_path, {"cues[1].voice": {"speaker": "a", "say": "Goodbye", "prompt": [6.0, 7.5]}})
+    vocals = np.zeros(10 * SR)
+    vocals[int(3.5 * SR) : int(5.0 * SR)] = voice_tone(1.5, hz=110.0)  # someone else in `at`
+    vocals[int(6.0 * SR) : int(7.5 * SR)] = voice_tone(1.5, hz=220.0)  # the cloned speaker
+    hi, lo = (pitch(trim(voice_tone(1.5, hz=hz).astype(np.float32)))[0] for hz in (220.0, 110.0))  # what place will measure
+    takes = {1: [take_file(tmp_path, "hi", 1.2, median_st=hi), take_file(tmp_path, "lo", 1.2, median_st=lo)]}
+    _, choices = place(project, takes, stems_from(tmp_path, vocals))
+    assert choices[1].take.path.stem == "hi"
+    assert abs(choices[1].pitch_delta_st) < 1.0
+
+
+def test_place_silent_window_targets_the_available_length(tmp_path):
+    project = load_dub(tmp_path)  # cue 1 at [3.5, 5.0], prompt defaults to `at`
+    takes = {1: [take_file(tmp_path, "short", 0.4), take_file(tmp_path, "fits", 1.3)]}
+    _, choices = place(project, takes, stems_from(tmp_path, np.zeros(10 * SR)))
+    assert choices[1].take.path.stem == "fits"  # avail = 5.0 - 0.04 - 3.54 = 1.42 s
 
 
 def test_place_after_twist_ignores_onset(tmp_path, long_takes):
